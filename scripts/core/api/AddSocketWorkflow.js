@@ -278,7 +278,9 @@ export class AddSocketWorkflow {
             action: "cancel",
             label: cancelLabel,
             icon: "fas fa-xmark",
-            callback: () => null
+            // Not null: DialogV2 resolves `callback() ?? button.action`, and
+            // the truthy "cancel" would be read as a saved form.
+            callback: () => false
           }
         ]
       }, { rejectClose: false });
