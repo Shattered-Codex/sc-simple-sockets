@@ -1,30 +1,3 @@
-:is(.sc-sockets-gem-choice-dialog, .sc-sockets-gem-event-step-dialog, .sc-sockets-gem-macro-editor) {
-  --sc-sockets-gc-danger: #e2675c;
-  --sc-sockets-gc-accent: #1fa971;
-  --sc-sockets-gc-accent-soft: #1fa97122;
-  --sc-sockets-gc-accent-dim: #14573e;
-  --sc-sockets-gc-bg: #15181a;
-  --sc-sockets-gc-bg-1: #1b1f22;
-  --sc-sockets-gc-bg-2: #232830;
-  --sc-sockets-gc-bg-hover: #2f3741;
-  --sc-sockets-gc-border: #2e353d;
-  --sc-sockets-gc-border-soft: #232a32;
-  --sc-sockets-gc-border-strong: #4a5560;
-  --sc-sockets-gc-text: #e6e8ea;
-  --sc-sockets-gc-text-dim: #9aa3ad;
-  --sc-sockets-gc-text-mute: #6b7480;
-  --sc-sockets-gc-text-on-acc: #06231a;
-  --sc-sockets-gc-warn: #d09b3c;
-  --sc-sockets-gc-success: #4ab87a;
-  --sc-sockets-gc-success-soft: #4ab87a22;
-  --sc-sockets-gc-info: #4a8cd1;
-  --sc-sockets-gc-code-bg: #101315;
-  --sc-sockets-gc-font-display: "Cinzel", "Modesto Condensed", "Trajan Pro", serif;
-  --sc-sockets-gc-font-body: "Inter", "Signika", "Segoe UI", system-ui, sans-serif;
-  /* These windows are dark in either Foundry theme: native controls and scrollbars follow. */
-  color-scheme: dark;
-}
-
 /* =========================================================================
    Gem automations pane (+Details › Events) — templates/gem-events/events-pane*.hbs
    Layout after SC Resources' automations: cards of event → consequences.

@@ -82,6 +82,7 @@ export class ScMoreActivitiesSocketExtractionActivityService {
       const itemName = escapeHtml(item?.name ?? "");
       if (!canEditItem(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.SocketExtraction.Dialogs.ItemPermissionTitle",
@@ -107,6 +108,7 @@ export class ScMoreActivitiesSocketExtractionActivityService {
 
       if (!ModuleSettings.isItemSocketable(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.SocketExtraction.Dialogs.InvalidTypeTitle",
@@ -133,6 +135,7 @@ export class ScMoreActivitiesSocketExtractionActivityService {
       const slots = await ScMoreActivitiesSocketExtractionActivityService.#listFilledSlots(item);
       if (!slots.length) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.SocketExtraction.Dialogs.NoSocketedGemsTitle",
@@ -157,6 +160,7 @@ export class ScMoreActivitiesSocketExtractionActivityService {
       }
 
       const confirmed = await DialogV2.confirm({
+        classes: [Constants.DIALOG_THEME_CLASS],
         window: {
           title: Constants.localize(
             mode === "delete"
@@ -184,6 +188,7 @@ export class ScMoreActivitiesSocketExtractionActivityService {
 
       if (!confirmed) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.Common.SelectAnotherTitle",

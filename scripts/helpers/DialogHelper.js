@@ -16,7 +16,7 @@ export class DialogHelper {
         <p class="hint">${hint}</p>
       `,
       modal: true,
-      classes: ["dialog"]
+      classes: ["dialog", Constants.DIALOG_THEME_CLASS]
     });
   }
 
@@ -28,13 +28,14 @@ export class DialogHelper {
       window: { title },
       content: `<p>${body}</p>`,
       modal,
-      classes: ["dialog"]
+      classes: ["dialog", Constants.DIALOG_THEME_CLASS]
     });
   }
 
   static async promptInput(title, label) {
     const { DialogV2 } = foundry.applications.api;
     return DialogV2.prompt({
+      classes: [Constants.DIALOG_THEME_CLASS],
       window: { title },
       content: `
         <label>${label}</label>

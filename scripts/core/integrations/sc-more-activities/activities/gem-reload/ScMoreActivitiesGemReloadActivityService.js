@@ -117,6 +117,7 @@ export class ScMoreActivitiesGemReloadActivityService {
       const itemName = escapeHtml(item?.name ?? "");
       if (!canEditItem(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.GemReload.Dialogs.ItemPermissionTitle",
@@ -142,6 +143,7 @@ export class ScMoreActivitiesGemReloadActivityService {
 
       if (!ModuleSettings.isItemSocketable(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.GemReload.Dialogs.InvalidTypeTitle",
@@ -205,6 +207,7 @@ export class ScMoreActivitiesGemReloadActivityService {
           ) ?? `${itemName} has no empty sockets available.`;
 
       const retry = await DialogV2.confirm({
+        classes: [Constants.DIALOG_THEME_CLASS],
         window: {
           title: Constants.localize(
             compatibility.conditionErrors.length

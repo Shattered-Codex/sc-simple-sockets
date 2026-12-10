@@ -63,6 +63,9 @@
             "src": "css/settings-config.css"
         },
         {
+            "src": "css/sc-theme.css"
+        },
+        {
             "src": "css/gem-events.css"
         }
     ],

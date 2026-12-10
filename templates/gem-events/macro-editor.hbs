@@ -2,7 +2,7 @@
 <div class="sc-sockets-gem-macro">
   <div class="sc-sockets-gem-macro__head">
     <span class="sc-sockets-gem-macro__caption">
-      {{labels.label}}{{#if subject}} · {{subject}}{{/if}}
+      {{labels.label}}{{#if subject}} · <span class="sc-sockets-gem-macro__subject">{{subject}}</span>{{/if}}
       <i class="fa-solid fa-circle-info" tabindex="0" role="img" aria-label="{{labels.hint}}" data-tooltip="{{labels.hint}}"></i>
     </span>
     <span class="sc-sockets-gem-macro__status" data-gem-macro-status data-state="{{status.state}}" role="status" aria-live="polite">

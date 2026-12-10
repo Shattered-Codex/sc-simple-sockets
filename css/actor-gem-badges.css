@@ -1318,9 +1318,10 @@ body.sc-sockets-extract-cursor * {
   min-height: 0;
 }
 
+/* The SC window look (tokens and chrome: css/sc-theme.css), on the dnd5e2 picker's own layout. */
 .sc-sockets-scma-picker {
   --sc-sockets-slot-icon-size: 2.7rem;
-  --sc-sockets-slot-radius: 4px;
+  --sc-sockets-slot-radius: 6px;
 }
 
 .sc-sockets-scma-picker .window-content {
@@ -1336,7 +1337,7 @@ body.sc-sockets-extract-cursor * {
 .sc-sockets-scma-picker .sc-sockets-scma-picker__subtitle {
   margin: 0;
   line-height: 1.4;
-  color: var(--color-text-light-2, inherit);
+  color: var(--sc-sockets-gc-text);
   font-size: 0.92rem;
 }
 
@@ -1361,28 +1362,31 @@ body.sc-sockets-extract-cursor * {
   width: 100%;
   min-height: 3.1rem;
   padding: 0.5rem 0.65rem;
-  border: 1px solid color-mix(in srgb, var(--dnd5e-color-gold, #9f9275) 18%, var(--color-border-light-2, #70788a) 82%);
-  border-radius: 4px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0)),
-    color-mix(in srgb, var(--dnd5e-color-card, var(--dnd5e-background-card, var(--sf-panel-bg, #231f2a))) 22%, transparent);
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg-2);
   box-shadow: none;
+  color: var(--sc-sockets-gc-text);
+  font-family: var(--sc-sockets-gc-font-body);
   text-align: left;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
-.sc-sockets-scma-picker .sc-sockets-scma-picker__option:hover,
+.sc-sockets-scma-picker .sc-sockets-scma-picker__option:hover {
+  border-color: var(--sc-sockets-gc-border-strong);
+  background: var(--sc-sockets-gc-bg-hover);
+}
+
+.sc-sockets-scma-picker .sc-sockets-scma-picker__option:focus { outline: none; box-shadow: none; }
+
 .sc-sockets-scma-picker .sc-sockets-scma-picker__option:focus-visible {
-  border-color: color-mix(in srgb, var(--dnd5e-color-gold, #9f9275) 60%, var(--color-border-highlight, #8aa6ff) 40%);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0)),
-    color-mix(in srgb, var(--dnd5e-background-card, var(--sf-panel-bg, #231f2a)) 24%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dnd5e-color-gold, #9f9275) 18%, transparent);
+  outline: 2px solid var(--sc-sockets-gc-accent);
+  outline-offset: 1px;
 }
 
 .sc-sockets-scma-picker .sc-sockets-scma-picker__option.is-destructive:hover,
 .sc-sockets-scma-picker .sc-sockets-scma-picker__option.is-destructive:focus-visible {
-  border-color: color-mix(in srgb, #ca5a5a 66%, var(--color-border-highlight, #8aa6ff) 34%);
+  border-color: var(--sc-sockets-gc-danger);
 }
 
 .sc-sockets-scma-picker .sc-sockets-scma-picker__option:disabled {
@@ -1397,13 +1401,14 @@ body.sc-sockets-extract-cursor * {
 }
 
 .sc-sockets-scma-picker .sc-sockets-scma-picker__option.is-selected {
-  border-color: var(--dnd5e-color-gold, #9f9275);
-  box-shadow: inset 0 0 0 1px var(--dnd5e-color-gold, #9f9275);
+  border-color: var(--sc-sockets-gc-accent);
+  background: color-mix(in srgb, var(--sc-sockets-gc-accent) 10%, var(--sc-sockets-gc-bg-2));
+  box-shadow: inset 0 0 0 1px var(--sc-sockets-gc-accent);
 }
 
 .sc-sockets-scma-picker .sc-sockets-scma-picker__check {
   flex: 0 0 auto;
-  color: var(--dnd5e-color-gold, #9f9275);
+  color: var(--sc-sockets-gc-accent);
   visibility: hidden;
 }
 
@@ -1413,6 +1418,7 @@ body.sc-sockets-extract-cursor * {
 
 .sc-sockets-scma-picker .sc-sockets-scma-picker__selection {
   margin: 0;
+  color: var(--sc-sockets-gc-text-dim);
   text-align: right;
 }
 
@@ -1432,10 +1438,10 @@ body.sc-sockets-extract-cursor * {
 .sc-sockets-scma-picker .sc-sockets-scma-picker__slot-label {
   flex: 0 0 auto;
   padding: 0.1rem 0.38rem;
-  border: 1px solid color-mix(in srgb, var(--pill-border-color, #666) 60%, transparent);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--pill-background-color, rgba(255, 255, 255, 0.08)) 32%, transparent);
-  color: var(--color-text-light-3, inherit);
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 4px;
+  background: var(--sc-sockets-gc-bg);
+  color: var(--sc-sockets-gc-text-dim);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1448,7 +1454,7 @@ body.sc-sockets-extract-cursor * {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 700;
-  color: var(--color-text-light-highlight, var(--color-text-light-1, inherit));
+  color: var(--sc-sockets-gc-text);
   letter-spacing: 0.01em;
 }
 
@@ -1462,17 +1468,36 @@ body.sc-sockets-extract-cursor * {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
+  min-height: 32px;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg-2);
+  color: var(--sc-sockets-gc-text);
+  font-family: var(--sc-sockets-gc-font-body);
+  font-size: 12px;
+  font-weight: 600;
 }
+
+.sc-sockets-scma-picker .sc-sockets-scma-picker__footer button:hover:not(:disabled) { background: var(--sc-sockets-gc-bg-hover); }
+.sc-sockets-scma-picker .sc-sockets-scma-picker__footer button:focus { outline: none; box-shadow: none; }
+.sc-sockets-scma-picker .sc-sockets-scma-picker__footer button:focus-visible { outline: 2px solid var(--sc-sockets-gc-accent); outline-offset: 1px; }
 
 /* With a confirm action, it is the wide primary button and Cancel steps back. */
 .sc-sockets-scma-picker .sc-sockets-scma-picker__footer [data-action="confirm"] {
   flex: 1 1 auto;
-  border-color: var(--dnd5e-color-gold, #9f9275);
+  border-color: var(--sc-sockets-gc-accent);
+  background: var(--sc-sockets-gc-accent);
+  color: var(--sc-sockets-gc-text-on-acc);
+}
+
+.sc-sockets-scma-picker .sc-sockets-scma-picker__footer [data-action="confirm"]:hover:not(:disabled) {
+  border-color: var(--sc-sockets-gc-accent-dim);
+  background: var(--sc-sockets-gc-accent-dim);
+  color: var(--sc-sockets-gc-text);
 }
 
 .sc-sockets-scma-picker .sc-sockets-scma-picker__footer [data-action="confirm"]:disabled {
-  border-color: transparent;
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -1486,10 +1511,15 @@ body.sc-sockets-extract-cursor * {
   align-items: center;
   gap: 0.5rem;
   padding: 0.3rem 0.55rem;
-  border: 1px solid color-mix(in srgb, var(--dnd5e-color-gold, #9f9275) 18%, var(--color-border-light-2, #70788a) 82%);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--dnd5e-color-card, var(--dnd5e-background-card, var(--sf-panel-bg, #231f2a))) 22%, transparent);
-  color: var(--color-text-light-2, inherit);
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg-1);
+  color: var(--sc-sockets-gc-text-dim);
+}
+
+.sc-sockets-scma-picker .sc-sockets-scma-picker__filter:focus-within {
+  border-color: var(--sc-sockets-gc-accent);
+  box-shadow: 0 0 0 1px var(--sc-sockets-gc-accent);
 }
 
 .sc-sockets-scma-picker .sc-sockets-scma-picker__filter i {
@@ -1504,6 +1534,7 @@ body.sc-sockets-extract-cursor * {
   border: none;
   background: transparent;
   box-shadow: none;
+  color: var(--sc-sockets-gc-text);
   outline: none;
 }
 
@@ -1515,9 +1546,9 @@ body.sc-sockets-extract-cursor * {
   height: var(--sc-sockets-slot-icon-size);
   flex: 0 0 var(--sc-sockets-slot-icon-size);
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--dnd5e-color-gold, #9f9275) 30%, transparent);
-  border-radius: var(--sc-sockets-slot-radius, 4px);
-  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: var(--sc-sockets-slot-radius, 6px);
+  background: var(--sc-sockets-gc-bg);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 
@@ -1539,17 +1570,17 @@ body.sc-sockets-extract-cursor * {
 .sc-sockets-scma-picker .sc-sockets-scma-picker__gem-qty {
   margin-inline-start: 0.3rem;
   padding: 0.05rem 0.32rem;
-  border: 1px solid color-mix(in srgb, var(--pill-border-color, #666) 60%, transparent);
+  border: 1px solid var(--sc-sockets-gc-border-strong);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--pill-background-color, rgba(255, 255, 255, 0.08)) 32%, transparent);
-  color: var(--color-text-light-3, inherit);
+  background: var(--sc-sockets-gc-bg);
+  color: var(--sc-sockets-gc-text-dim);
   font-size: 0.72rem;
   font-weight: 700;
 }
 
 .sc-sockets-scma-picker .sc-sockets-scma-picker__gem-dest {
   overflow: hidden;
-  color: var(--color-text-light-2, inherit);
+  color: var(--sc-sockets-gc-text-dim);
   font-size: 0.8rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1565,7 +1596,7 @@ body.sc-sockets-extract-cursor * {
 
 .sc-sockets-scma-picker .sc-sockets-scma-picker__no-results {
   margin: 0;
-  color: var(--color-text-light-2, inherit);
+  color: var(--sc-sockets-gc-text-dim);
   font-style: italic;
   text-align: center;
 }

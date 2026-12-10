@@ -1,0 +1,174 @@
+/* SC window theme (sc-development/design/module-ui, Verdant), shared by the
+   module's own windows:
+   - the choice box (GemChoicePrompt) and the grant editor (GemGrantDialog),
+     styled in gem-events.css;
+   - the macro editor (GemInlineMacroEditor), styled in gem-events.css;
+   - every other DialogV2 of the module (Constants.DIALOG_THEME_CLASS), below;
+   - the More Activities pickers, coloured in actor-gem-badges.css.
+   Loaded before gem-events.css. Every rule is scoped to these windows. */
+
+/* --- Tokens and window chrome ---------------------------------------------- */
+
+:is(.sc-sockets-gem-choice-dialog, .sc-sockets-gem-event-step-dialog, .sc-sockets-gem-macro-editor, .sc-sockets-dialog, .sc-sockets-scma-picker) {
+  --sc-sockets-gc-danger: #e2675c;
+  --sc-sockets-gc-accent: #1fa971;
+  --sc-sockets-gc-accent-soft: #1fa97122;
+  --sc-sockets-gc-accent-dim: #14573e;
+  --sc-sockets-gc-bg: #15181a;
+  --sc-sockets-gc-bg-1: #1b1f22;
+  --sc-sockets-gc-bg-2: #232830;
+  --sc-sockets-gc-bg-hover: #2f3741;
+  --sc-sockets-gc-border: #2e353d;
+  --sc-sockets-gc-border-soft: #232a32;
+  --sc-sockets-gc-border-strong: #4a5560;
+  --sc-sockets-gc-text: #e6e8ea;
+  --sc-sockets-gc-text-dim: #9aa3ad;
+  --sc-sockets-gc-text-mute: #6b7480;
+  --sc-sockets-gc-text-on-acc: #06231a;
+  --sc-sockets-gc-warn: #d09b3c;
+  --sc-sockets-gc-success: #4ab87a;
+  --sc-sockets-gc-success-soft: #4ab87a22;
+  --sc-sockets-gc-info: #4a8cd1;
+  --sc-sockets-gc-code-bg: #101315;
+  --sc-sockets-gc-font-display: "Cinzel", "Modesto Condensed", "Trajan Pro", serif;
+  --sc-sockets-gc-font-body: "Inter", "Signika", "Segoe UI", system-ui, sans-serif;
+  /* These windows are dark in either Foundry theme: native controls and scrollbars follow. */
+  color-scheme: dark;
+}
+
+:is(.sc-sockets-gem-choice-dialog, .sc-sockets-gem-event-step-dialog, .sc-sockets-gem-macro-editor, .sc-sockets-dialog, .sc-sockets-scma-picker).application {
+  background: var(--sc-sockets-gc-bg);
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 55%);
+  color: var(--sc-sockets-gc-text);
+  font-family: var(--sc-sockets-gc-font-body);
+}
+
+:is(.sc-sockets-gem-choice-dialog, .sc-sockets-gem-event-step-dialog, .sc-sockets-gem-macro-editor, .sc-sockets-dialog, .sc-sockets-scma-picker).application > .window-header {
+  /* One surface with the body, as a Foundry window: no top stripe and no dark rule under the title.
+     The accent is a detail only: the icon, and a faint 1px line under the header. */
+  background: var(--sc-sockets-gc-bg);
+  border-top: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--sc-sockets-gc-accent) 28%, transparent);
+  color: var(--sc-sockets-gc-text);
+  /* Foundry's light theme darkens the header buttons. */
+  --button-text-color: var(--sc-sockets-gc-text);
+  --button-hover-text-color: var(--sc-sockets-gc-text);
+}
+
+:is(.sc-sockets-gem-choice-dialog, .sc-sockets-gem-event-step-dialog, .sc-sockets-gem-macro-editor, .sc-sockets-dialog, .sc-sockets-scma-picker) .window-header .window-title {
+  font-family: var(--sc-sockets-gc-font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+:is(.sc-sockets-gem-choice-dialog, .sc-sockets-gem-event-step-dialog, .sc-sockets-gem-macro-editor, .sc-sockets-dialog, .sc-sockets-scma-picker) .window-header .window-icon { color: var(--sc-sockets-gc-accent); }
+
+/* The More Activities pickers are dnd5e2 windows: dnd5e floats their title, centred and large, below the
+   header. In the SC chrome it sits in the header bar, like the module's other windows. */
+.sc-sockets-scma-picker.application:not(.minimized) > .window-header {
+  justify-content: flex-start;
+  margin-block-end: 0;
+}
+
+.sc-sockets-scma-picker.application:not(.minimized) > .window-header .window-title {
+  position: static;
+  flex: 1;
+  inset: auto;
+  z-index: auto;
+  color: var(--sc-sockets-gc-text);
+  text-align: start;
+}
+
+/* --- The module's other dialogs (Constants.DIALOG_THEME_CLASS) ---------------
+   Confirmations, "try again" prompts and small forms opened with DialogV2
+   (DialogHelper, Undo choice, the Add Socket workflow, the More Activities
+   services): the choice box's look, on DialogV2's own markup
+   (.dialog-content, footer.form-footer). Yes / OK / Save is the primary
+   button; DialogV2 still focuses its default (No, in a confirmation). */
+
+.sc-sockets-dialog .window-content { padding: 0; background: transparent; }
+
+.sc-sockets-dialog .dialog-form { gap: 0; }
+
+.sc-sockets-dialog .dialog-content {
+  gap: 10px;
+  padding: 14px 16px 12px;
+  color: var(--sc-sockets-gc-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.sc-sockets-dialog .dialog-content p { margin: 0; }
+.sc-sockets-dialog .dialog-content strong { color: var(--sc-sockets-gc-text); font-weight: 600; }
+.sc-sockets-dialog .dialog-content :is(.hint, .notes) { color: var(--sc-sockets-gc-text-dim); font-size: 12px; }
+.sc-sockets-dialog .dialog-content label { color: var(--sc-sockets-gc-text-dim); font-weight: 600; }
+
+/* Foundry's fields read these variables, set on each field: give them the SC values in these dialogs only. */
+.sc-sockets-dialog :is(input, select, textarea, file-picker, color-picker) {
+  --input-background-color: var(--sc-sockets-gc-bg-1);
+  --input-border-color: var(--sc-sockets-gc-border-strong);
+  --input-text-color: var(--sc-sockets-gc-text);
+  --input-placeholder-color: var(--sc-sockets-gc-text-mute);
+  --input-focus-outline-color: var(--sc-sockets-gc-accent);
+  --input-box-shadow: none;
+  /* Foundry's light theme paints option lists near white: keep them on the SC ground. */
+  --color-select-option-bg: var(--sc-sockets-gc-bg-1);
+  --checkbox-checked-color: var(--sc-sockets-gc-accent);
+  --checkbox-background-color: var(--sc-sockets-gc-bg-1);
+  --checkbox-checkmark-color: var(--sc-sockets-gc-text-on-acc);
+  border-radius: 6px;
+  font-family: var(--sc-sockets-gc-font-body);
+}
+
+.sc-sockets-dialog select :is(option, optgroup) {
+  background: var(--sc-sockets-gc-bg-1);
+  color: var(--sc-sockets-gc-text);
+}
+
+.sc-sockets-dialog .form-footer {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--sc-sockets-gc-border-soft);
+  background: transparent;
+}
+
+.sc-sockets-dialog .form-footer button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: auto;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg-2);
+  color: var(--sc-sockets-gc-text);
+  font-family: var(--sc-sockets-gc-font-body);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sc-sockets-dialog .form-footer button:hover { background: var(--sc-sockets-gc-bg-hover); }
+
+.sc-sockets-dialog .form-footer button:is([data-action="yes"], [data-action="ok"], [data-action="save"]) {
+  border-color: var(--sc-sockets-gc-accent);
+  background: var(--sc-sockets-gc-accent);
+  color: var(--sc-sockets-gc-text-on-acc);
+}
+
+.sc-sockets-dialog .form-footer button:is([data-action="yes"], [data-action="ok"], [data-action="save"]):hover {
+  border-color: var(--sc-sockets-gc-accent-dim);
+  background: var(--sc-sockets-gc-accent-dim);
+  color: var(--sc-sockets-gc-text);
+}
+
+.sc-sockets-dialog .form-footer button:focus { outline: 1px solid var(--sc-sockets-gc-accent); outline-offset: 1px; box-shadow: none; }
+.sc-sockets-dialog .form-footer button:focus-visible { outline: 2px solid var(--sc-sockets-gc-accent); outline-offset: 1px; }

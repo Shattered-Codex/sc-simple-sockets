@@ -189,6 +189,7 @@ export class AddSocketWorkflow {
     );
     while (true) {
       const result = await DialogV2.wait({
+        classes: [Constants.DIALOG_THEME_CLASS],
         window: { title },
         content: `
           <form class="standard-form">
@@ -326,6 +327,7 @@ export class AddSocketWorkflow {
 
       if (!canEditItem(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Macro.AddSocket.ItemPermissionTitle",
@@ -351,6 +353,7 @@ export class AddSocketWorkflow {
 
       if (!isSocketable(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Macro.AddSocket.InvalidTypeTitle",
@@ -379,6 +382,7 @@ export class AddSocketWorkflow {
       const count = getSocketCount(item);
       if (!bypassWorldSocketLimit && count >= maxSockets) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Macro.AddSocket.MaxReachedTitle",
@@ -405,6 +409,7 @@ export class AddSocketWorkflow {
       const targetValidation = await this.#validateTargetItem(item);
       if (targetValidation.ok === false) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: targetValidation.title
           },
@@ -426,6 +431,7 @@ export class AddSocketWorkflow {
       }
 
       const confirmed = await DialogV2.confirm({
+        classes: [Constants.DIALOG_THEME_CLASS],
         window: {
           title: Constants.localize(
             "SCSockets.Macro.AddSocket.ConfirmTitle",
@@ -443,6 +449,7 @@ export class AddSocketWorkflow {
 
       if (!confirmed) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Macro.AddSocket.SelectAnotherTitle",

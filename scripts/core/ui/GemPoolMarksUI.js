@@ -119,6 +119,7 @@ export class GemPoolMarksUI {
   static async undoChoice(item) {
     const text = gemEventLabel("PoolMark.UndoConfirm");
     const confirmed = await foundry.applications.api.DialogV2.confirm({
+      classes: [Constants.DIALOG_THEME_CLASS],
       window: { title: gemEventLabel("PoolMark.UndoTitle"), icon: "fa-solid fa-rotate-left" },
       content: `<p>${foundry.utils.escapeHTML?.(text) ?? text}</p>`,
       rejectClose: false

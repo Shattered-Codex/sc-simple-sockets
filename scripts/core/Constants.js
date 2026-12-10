@@ -1,5 +1,7 @@
 export class Constants {
   static MODULE_ID = "sc-simple-sockets";
+  /** Added to every DialogV2 the module opens (confirm, prompt, wait) so the SC theme can style it. */
+  static DIALOG_THEME_CLASS = "sc-sockets-dialog";
   static HOOK_TIDY_SOCKET_DESCRIPTIONS_RENDERED = "sc-simple-sockets.tidySocketDescriptionsRendered";
   static HOOK_SOCKET_ADDED = "sc-simple-sockets.socketAdded";
   static HOOK_SOCKET_REMOVED = "sc-simple-sockets.socketRemoved";
