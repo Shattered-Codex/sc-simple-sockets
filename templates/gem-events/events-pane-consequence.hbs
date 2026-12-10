@@ -1,0 +1,236 @@
+{{!-- One consequence row of an automation being edited. Context: a consequence from
+     buildGemEventsPaneContext(), plus `labels`. Fields carry data-gem-field (the consequence
+     field they change); drops land on data-gem-drop (the document types the row takes). --}}
+<li class="sc-sockets-gem-events__consequence is-{{type}}{{#if hasError}} has-error{{/if}}{{#if hasWarning}} has-warning{{/if}}"
+    data-gem-consequence="{{id}}" data-index="{{index}}">
+  <div class="sc-sockets-gem-events__consequence-main">
+    <span class="sc-sockets-gem-events__grip" tabindex="0" role="button" draggable="true" data-gem-event-grip="consequence"
+          aria-label="{{labels.reorderConsequence}}" data-tooltip="{{labels.reorderConsequence}}">
+      <i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>
+    </span>
+    <span class="sc-sockets-gem-events__number" aria-hidden="true">{{number}}</span>
+    <span class="sc-sockets-gem-events__consequence-icon" aria-hidden="true"><i class="{{icon}}"></i></span>
+    <span class="sc-sockets-gem-events__consequence-label" data-tooltip="{{sentence}}">{{label}}</span>
+    <div class="sc-sockets-gem-events__control"{{#if kind.effect}} data-gem-drop="ActiveEffect"{{/if}}{{#if kind.removeEffect}} data-gem-drop="ActiveEffect"{{/if}}{{#if kind.activity}} data-gem-drop="Activity,Item"{{/if}}{{#if kind.macro}} data-gem-drop="Macro"{{/if}}>
+      {{#if kind.grant}}
+      <span class="sc-sockets-gem-events__text">{{sentence}}</span>
+      <span class="sc-sockets-gem-events__chip is-plain">{{chipText}}</span>
+      {{/if}}
+      {{#if kind.tempGrant}}
+      <span class="sc-sockets-gem-events__text">{{sentence}}</span>
+      {{#if chipText}}<span class="sc-sockets-gem-events__chip is-plain">{{chipText}}</span>{{/if}}
+      {{/if}}
+      {{#if kind.regrant}}
+      <span class="sc-sockets-gem-events__text">{{sentence}}</span>
+      {{/if}}
+
+      {{#if kind.status}}
+      <select data-gem-field="value" aria-label="{{label}}">
+        {{#each statusOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+      {{/if}}
+      {{#if kind.removeStatus}}
+      <select data-gem-field="value" aria-label="{{label}}">
+        {{#each statusOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+      {{/if}}
+
+      {{#if kind.effect}}
+      {{#if hasEffect}}
+      <span class="sc-sockets-gem-events__pill is-embedded">
+        {{#if effectImg}}<img src="{{effectImg}}" alt="">{{else}}<i class="fa-solid fa-layer-group" aria-hidden="true"></i>{{/if}}
+        <button type="button" class="sc-sockets-gem-events__pill-open" data-gem-event-action="editEffect"
+                data-tooltip="{{effectName}}" aria-label="{{editEffect}}: {{effectName}}">
+          <span class="sc-sockets-gem-events__pill-name">{{effectName}}</span>
+        </button>
+        <button type="button" class="sc-sockets-gem-events__pill-clear" data-gem-event-action="clearEffect"
+                data-tooltip="{{clearEffect}}" aria-label="{{clearEffect}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </span>
+      {{else}}
+      <button type="button" class="sc-sockets-gem-events__link" data-gem-event-action="createEffect">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i> {{createEffect}}
+      </button>
+      <span class="sc-sockets-gem-events__muted">{{effectDropHint}}</span>
+      {{/if}}
+      {{/if}}
+
+      {{#if kind.removeEffect}}
+      <input type="text" data-gem-field="value" value="{{value}}" placeholder="{{removePlaceholder}}" aria-label="{{label}}">
+      {{/if}}
+
+      {{#if kind.activity}}
+      {{#if activityRef}}
+      <span class="sc-sockets-gem-events__pill">
+        {{#if activityRef.img}}<img src="{{activityRef.img}}" alt="">{{else}}<i class="fa-solid fa-wand-sparkles" aria-hidden="true"></i>{{/if}}
+        <span class="sc-sockets-gem-events__pill-name" data-tooltip="{{activityRef.name}}">{{activityRef.name}}</span>
+        <button type="button" class="sc-sockets-gem-events__pill-clear" data-gem-event-action="clearValue"
+                data-tooltip="{{activityRef.clear}}" aria-label="{{activityRef.clear}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </span>
+      {{else}}
+      <select data-gem-field="value" aria-label="{{label}}" data-tooltip="{{activityDropHint}}">
+        {{#each activityOptions}}
+        {{#if value}}{{else}}<option value="" {{#if selected}}selected{{/if}}>{{label}}</option>{{/if}}
+        {{/each}}
+        <optgroup label="{{activityGroup}}">
+          {{#each activityOptions}}{{#if value}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/if}}{{/each}}
+        </optgroup>
+      </select>
+      <input type="text" data-gem-reference value="" placeholder="{{referencePlaceholder}}" aria-label="{{referencePlaceholder}}">
+      {{/if}}
+      {{/if}}
+
+      {{#if kind.event}}
+      <select data-gem-field="value" aria-label="{{label}}" {{#if scEventDisabled}}disabled{{/if}}>
+        {{#each scEventOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}
+      </select>
+      {{#if scEventReason}}<span class="sc-sockets-gem-events__muted">{{scEventReason}}</span>{{/if}}
+      {{/if}}
+
+      {{#if kind.message}}
+      <input type="text" data-gem-field="value" value="{{value}}" placeholder="{{messagePlaceholder}}" aria-label="{{label}}">
+      {{/if}}
+
+      {{#if kind.macro}}
+      {{#if macroScript}}
+      <span class="sc-sockets-gem-events__pill is-embedded">
+        <i class="fa-solid fa-terminal" aria-hidden="true"></i>
+        <button type="button" class="sc-sockets-gem-events__pill-open" data-gem-event-action="editMacro"
+                data-tooltip="{{macroScript.edit}}" aria-label="{{macroScript.edit}}: {{macroScript.label}}">
+          <span class="sc-sockets-gem-events__pill-name">{{macroScript.label}}</span>
+          <span class="sc-sockets-gem-events__pill-detail is-{{macroScript.state}}">{{macroScript.stateLabel}}</span>
+        </button>
+        <button type="button" class="sc-sockets-gem-events__pill-clear" data-gem-event-action="clearMacro"
+                data-tooltip="{{macroScript.clear}}" aria-label="{{macroScript.clear}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </span>
+      {{#if macroScript.approve}}
+      <button type="button" class="sc-sockets-gem-events__link" data-gem-event-action="approveScript">
+        <i class="fa-solid fa-check" aria-hidden="true"></i> {{macroScript.approve}}
+      </button>
+      {{/if}}
+      {{/if}}
+      {{#if macroRef}}
+      <span class="sc-sockets-gem-events__pill">
+        {{#if macroRef.img}}<img src="{{macroRef.img}}" alt="">{{else}}<i class="fa-solid fa-terminal" aria-hidden="true"></i>{{/if}}
+        <span class="sc-sockets-gem-events__pill-name" data-tooltip="{{macroRef.name}}">{{macroRef.name}}</span>
+        <button type="button" class="sc-sockets-gem-events__pill-clear" data-gem-event-action="clearValue"
+                data-tooltip="{{macroRef.clear}}" aria-label="{{macroRef.clear}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </span>
+      {{/if}}
+      {{#if writeMacro}}
+      <input type="text" data-gem-reference value="" placeholder="{{referencePlaceholder}}" aria-label="{{referencePlaceholder}}">
+      <span class="sc-sockets-gem-events__muted">{{macroDropHint}}</span>
+      <button type="button" class="sc-sockets-gem-events__link" data-gem-event-action="writeMacro">
+        <i class="fa-solid fa-code" aria-hidden="true"></i> {{writeMacro.label}}
+      </button>
+      {{/if}}
+      {{/if}}
+
+      {{#if kind.damage}}
+      <input type="text" data-gem-field="value" value="{{value}}" placeholder="{{formulaPlaceholder}}" aria-label="{{label}}">
+      <select data-gem-field="damageType" aria-label="{{damageTypeLabel}}">
+        {{#each damageTypeGroups}}
+        <optgroup label="{{label}}">
+          {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </optgroup>
+        {{/each}}
+      </select>
+      <span class="sc-sockets-gem-events__help is-end">
+        <i class="fa-solid fa-circle-info sc-sockets-gem-events__info" tabindex="0" role="img" aria-label="{{formulaHint}}" data-tooltip="{{formulaHint}}"></i>
+        <span class="sc-sockets-gem-events__help-note" aria-hidden="true">{{formulaHint}}</span>
+      </span>
+      {{/if}}
+
+      {{#if kind.resource}}
+      <input type="text" data-gem-field="resourceId" value="{{resourceId}}" list="sc-sockets-gem-resources-{{id}}"
+             placeholder="{{resourcePlaceholder}}" aria-label="{{resourceLabel}}" {{#if resourceDisabled}}disabled{{/if}}>
+      <datalist id="sc-sockets-gem-resources-{{id}}">
+        {{#each resourceSuggestions}}<option value="{{value}}">{{label}}</option>{{/each}}
+      </datalist>
+      <select data-gem-field="operation" aria-label="{{operationLabel}}" class="is-narrow" {{#if resourceDisabled}}disabled{{/if}}>
+        {{#each operationOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}
+      </select>
+      <input type="text" data-gem-field="value" value="{{value}}" placeholder="{{formulaPlaceholder}}" aria-label="{{amountLabel}}" {{#if resourceDisabled}}disabled{{/if}}>
+      <span class="sc-sockets-gem-events__help is-end">
+        <i class="fa-solid fa-circle-info sc-sockets-gem-events__info" tabindex="0" role="img" aria-label="{{formulaHint}}" data-tooltip="{{formulaHint}}"></i>
+        <span class="sc-sockets-gem-events__help-note" aria-hidden="true">{{formulaHint}}</span>
+      </span>
+      {{/if}}
+    </div>
+    <button type="button" class="sc-sockets-gem-events__icon-button" data-gem-event-action="removeConsequence"
+            data-tooltip="{{labels.removeConsequence}}" aria-label="{{labels.removeConsequence}}">
+      <i class="fa-solid fa-trash" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  {{#if editGrant}}
+  <div class="sc-sockets-gem-events__extra">
+    {{#if options.length}}
+    <span class="sc-sockets-gem-events__chips is-inline">
+      {{#each options}}
+      <span class="sc-sockets-gem-events__chip is-option{{#if missing}} is-warn{{/if}}">{{#if img}}<img src="{{img}}" alt="">{{/if}}{{name}}</span>
+      {{/each}}
+    </span>
+    {{/if}}
+    <button type="button" class="sc-sockets-gem-events__link" data-gem-event-action="editGrant">{{editGrant}}</button>
+  </div>
+  {{/if}}
+  {{#if note}}<div class="sc-sockets-gem-events__extra is-note">{{note}}</div>{{/if}}
+  {{#if kind.effect}}
+  <div class="sc-sockets-gem-events__extra">
+    {{#if hasEffect}}<span>{{effectKept}} ·</span>{{/if}}
+    <label class="sc-sockets-gem-events__inline-field">
+      <span>{{targetLabel}}</span>
+      <select data-gem-field="target">
+        {{#each targetOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </label>
+    <span class="sc-sockets-gem-events__muted">{{targetHint}}</span>
+  </div>
+  {{/if}}
+  {{#if kind.removeEffect}}
+  {{#if removeOwn}}
+  <div class="sc-sockets-gem-events__extra">
+    <label class="sc-sockets-gem-events__inline-field">
+      <span>{{removeOwnLabel}}</span>
+      <select data-gem-field="effectOf">
+        {{#each ownEffectOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </label>
+  </div>
+  {{/if}}
+  {{/if}}
+  {{#if kind.activity}}
+  <div class="sc-sockets-gem-events__extra">
+    {{#unless activityRef}}<span class="sc-sockets-gem-events__muted">{{activityDropHint}}</span>{{/unless}}
+    <label class="sc-sockets-gem-events__inline-field">
+      <input type="checkbox" data-gem-field="consume" {{#if consume}}checked{{/if}}> <span>{{consumeLabel}}</span>
+    </label>
+  </div>
+  {{/if}}
+  {{#if kind.event}}<div class="sc-sockets-gem-events__extra">{{scEventHint}}</div>{{/if}}
+  {{#if kind.message}}
+  <div class="sc-sockets-gem-events__extra">
+    <label class="sc-sockets-gem-events__inline-field">
+      <span>{{visibilityLabel}}</span>
+      <select data-gem-field="visibility">
+        {{#each visibilityOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </label>
+    <span class="sc-sockets-gem-events__muted">{{tokens}}</span>
+  </div>
+  {{/if}}
+  {{#if kind.damage}}
+  <div class="sc-sockets-gem-events__extra">
+    <span>{{summary}}</span>
+    <label class="sc-sockets-gem-events__inline-field is-end">
+      <input type="checkbox" data-gem-field="chat" {{#if chat}}checked{{/if}}> <span>{{chatLabel}}</span>
+    </label>
+  </div>
+  {{/if}}
+  {{#if kind.resource}}<div class="sc-sockets-gem-events__extra">{{summary}}{{#if resourceReason}} · {{resourceReason}}{{/if}}</div>{{/if}}
+  {{#if problem}}
+  <p class="sc-sockets-gem-events__problem{{#if hasError}} is-error{{/if}}" role="alert">
+    <i class="fa-solid {{#if hasError}}fa-triangle-exclamation{{else}}fa-circle-exclamation{{/if}}" aria-hidden="true"></i> {{problem}}
+  </p>
+  {{/if}}
+</li>

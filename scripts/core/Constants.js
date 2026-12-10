@@ -22,6 +22,9 @@ export class Constants {
   static FLAG_SOCKET_TAB_ENABLED = "socketTabEnabled";
   static FLAG_GEM_RESOURCE = "gemResource";
   static FLAG_GEM_BROKEN = "gemBroken";
+  static FLAG_GEM_EVENTS = "gemEvents";
+  /** CONFIG.queries handler that asks a user for a gem event choice. */
+  static QUERY_GEM_EVENT_CHOICE = "sc-simple-sockets.gemEventChoice";
   static FLAGS = {
     sockets: "sockets",
     gemAllowedTypes: "gemAllowedTypes",

@@ -1,0 +1,8 @@
+<section class="tab activity-{{ tab.id }} {{ tab.cssClass }} sc-sockets-scma-activity sc-sockets-scma-effect sc-sockets-scma-effect--reset" data-tab="{{ tab.id }}" data-group="{{ tab.group }}">
+  {{#if appliedEffects}}{{> "systems/dnd5e/templates/activity/parts/activity-effects.hbs" }}{{/if}}
+
+  <fieldset class="sc-sockets-scma-fieldset sc-sockets-scma-fieldset--configuration">
+    <legend>{{ localize "SCSockets.Integrations.ScMoreActivities.GemReset.Sections.Configuration" }}</legend>
+    <p class="hint">{{ localize "SCSockets.Integrations.ScMoreActivities.GemReset.Fields.TargetingHint" }}</p>
+  </fieldset>
+</section>

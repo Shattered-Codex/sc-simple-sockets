@@ -1,0 +1,39 @@
+{{!-- The macro a Run macro consequence keeps of its own. Context: GemInlineMacroEditor#_prepareContext. --}}
+<div class="sc-sockets-gem-macro">
+  <div class="sc-sockets-gem-macro__head">
+    <span class="sc-sockets-gem-macro__caption">
+      {{labels.label}}{{#if subject}} · {{subject}}{{/if}}
+      <i class="fa-solid fa-circle-info" tabindex="0" role="img" aria-label="{{labels.hint}}" data-tooltip="{{labels.hint}}"></i>
+    </span>
+    <span class="sc-sockets-gem-macro__status" data-gem-macro-status data-state="{{status.state}}" role="status" aria-live="polite">
+      <i class="fa-solid {{status.icon}}" aria-hidden="true"></i> <span data-gem-macro-status-text>{{status.text}}</span>
+    </span>
+    {{#if mayApprove}}
+    <button type="button" data-action="approve" data-gem-macro-approve data-tooltip="{{labels.approveHint}}" {{#unless status.canApprove}}hidden{{/unless}}>
+      <i class="fa-solid fa-check" aria-hidden="true"></i> {{labels.approve}}
+    </button>
+    {{/if}}
+  </div>
+  {{#if readOnly}}
+  {{!-- A player reads the macro: readonly, not disabled, so it is focusable, read aloud, selectable and copyable. --}}
+  <p class="sc-sockets-gem-macro__readonly"><i class="fa-solid fa-lock" aria-hidden="true"></i> {{labels.readOnly}}</p>
+  <textarea name="script" class="sc-sockets-gem-macro__code" readonly spellcheck="false" aria-label="{{labels.label}}">{{script}}</textarea>
+  {{else}}
+  <code-mirror name="script" language="javascript" indent="2">{{script}}</code-mirror>
+  {{/if}}
+  {{#if variables.length}}{{#unless readOnly}}
+  <div class="sc-sockets-gem-macro__variables" role="group" aria-label="{{labels.variables}}">
+    <span class="sc-sockets-gem-macro__caption">{{labels.variables}}</span>
+    {{#each variables}}
+    <button type="button" data-action="insertVariable" data-variable="{{name}}"
+            data-tooltip="{{#if kind}}{{kind}} · {{/if}}{{description}}" aria-label="{{name}}: {{description}}">{{name}}</button>
+    {{/each}}
+  </div>
+  {{/unless}}{{/if}}
+  <footer class="form-footer">
+    {{#unless readOnly}}
+    <button type="button" data-action="save" class="is-primary"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> {{labels.save}}</button>
+    {{/unless}}
+    <button type="button" data-action="cancel"><i class="fa-solid fa-xmark" aria-hidden="true"></i> {{#if readOnly}}{{labels.close}}{{else}}{{labels.cancel}}{{/if}}</button>
+  </footer>
+</div>

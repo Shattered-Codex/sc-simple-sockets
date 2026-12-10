@@ -42,6 +42,15 @@ export class ModuleSettings {
   static SETTING_ITEM_SUBTYPE_MAX_SOCKETS = "itemSubtypeMaxSockets";
   static SETTING_DELETE_ON_REMOVE = "deleteGemOnRemoval";
   static SETTING_CONCEAL_UNIDENTIFIED = "concealUnidentifiedGems";
+  static SETTING_GEM_EVENTS_PLAYER_VISIBILITY = "gemEventsPlayerVisibility";
+  static GEM_EVENTS_PLAYER_HIDDEN = "hidden";
+  static GEM_EVENTS_PLAYER_READONLY = "readonly";
+  /** Which of a gem automation's own macro scripts run: only approved texts (default), all, or none. */
+  static SETTING_GEM_EVENT_SCRIPT_MODE = "gemEventScriptMode";
+  static GEM_EVENT_SCRIPT_MODES = Object.freeze(["approved", "all", "off"]);
+  static DEFAULT_GEM_EVENT_SCRIPT_MODE = "approved";
+  /** The exact script texts a GM approved in this world (GemEventScriptTrust writes it). */
+  static SETTING_GEM_EVENT_APPROVED_SCRIPTS = "gemEventApprovedScripts";
   static SETTING_REMOVAL_CHECK_ENABLED = "gemRemovalCheckEnabled";
   static SETTING_REMOVAL_CHECK_TYPE = "gemRemovalCheckType";
   static SETTING_REMOVAL_CHECK_DC_MODE = "gemRemovalCheckDcMode";
@@ -231,6 +240,117 @@ export class ModuleSettings {
   /** Whether players see socketed gems masked while their identity is unknown. */
   static shouldConcealUnidentifiedGems() {
     return ModuleSettings.#getRegistered(ModuleSettings.SETTING_CONCEAL_UNIDENTIFIED, true) !== false;
+  }
+
+  /** What players see of a gem's events: "hidden" (default) or "readonly". Only GMs edit them. */
+  static getGemEventsPlayerVisibility() {
+    const value = ModuleSettings.#getRegistered(
+      ModuleSettings.SETTING_GEM_EVENTS_PLAYER_VISIBILITY,
+      ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN
+    );
+    return value === ModuleSettings.GEM_EVENTS_PLAYER_READONLY
+      ? ModuleSettings.GEM_EVENTS_PLAYER_READONLY
+      : ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN;
+  }
+
+  /**
+   * "approved" (default), "all" or "off"; anything else reads as the default.
+   * A value a GM did not write reads as "off" (see #gmWritten). A GM's write
+   * of either the mode or the approvals stores both, so a mode missing while
+   * the approvals exist was deleted, which a non-GM may do too: "off".
+   */
+  static getGemEventScriptMode() {
+    const deleted = !ModuleSettings.#worldSetting(ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE)
+      && Boolean(ModuleSettings.#worldSetting(ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS));
+    const value = ModuleSettings.#gmWritten(
+      ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE,
+      deleted ? "off" : ModuleSettings.DEFAULT_GEM_EVENT_SCRIPT_MODE,
+      "off"
+    );
+    return ModuleSettings.GEM_EVENT_SCRIPT_MODES.includes(value) ? value : ModuleSettings.DEFAULT_GEM_EVENT_SCRIPT_MODE;
+  }
+
+  /** The approved script texts as stored now, strings only; none when a GM did not write the list (see #gmWritten). */
+  static getGemEventApprovedScripts() {
+    const list = ModuleSettings.#gmWritten(ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS, [], []);
+    return Array.isArray(list) ? list.filter((entry) => typeof entry === "string") : [];
+  }
+
+  /**
+   * Sets the gem script mode as this GM (see #setAsGm). Resolves to whether
+   * the mode now reads as `value`.
+   */
+  static async setGemEventScriptMode(value) {
+    if (!ModuleSettings.GEM_EVENT_SCRIPT_MODES.includes(value)) return false;
+    // The list is stored with the mode, so deleting only the mode reads as "off" (getGemEventScriptMode).
+    if (game.user?.isGM === true && !ModuleSettings.#worldSetting(ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS)) {
+      await ModuleSettings.#setAsGm(ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS, [], []);
+    }
+    await ModuleSettings.#setAsGm(ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE, value, "off");
+    return ModuleSettings.getGemEventScriptMode() === value;
+  }
+
+  /**
+   * Stores the approved script texts as this GM (see #setAsGm);
+   * GemEventScriptTrust is its only writer. The mode is stored first when it
+   * never was, so the list never exists without it (getGemEventScriptMode).
+   */
+  static async setGemEventApprovedScripts(list) {
+    if (game.user?.isGM !== true) return;
+    if (!ModuleSettings.#worldSetting(ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE)) {
+      await ModuleSettings.#setAsGm(ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE, ModuleSettings.getGemEventScriptMode(), "off");
+    }
+    await ModuleSettings.#setAsGm(ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS, list, []);
+  }
+
+  /**
+   * Writes a setting read through #gmWritten so that it counts: by a GM, and
+   * stamped as this GM's write. Foundry skips an update that changes nothing,
+   * keeping the last writer, so a value a non-GM stored cannot be taken over
+   * by writing it again: it is first set to `strictest` (no script runs),
+   * then to `value`. Between the two writes the world is only ever stricter.
+   */
+  static async #setAsGm(key, value, strictest) {
+    if (game.user?.isGM !== true) return;
+    const sameAsStored = JSON.stringify(game.settings.get(Constants.MODULE_ID, key)) === JSON.stringify(value);
+    const document = ModuleSettings.#worldSetting(key);
+    if (sameAsStored && document && ModuleSettings.#writtenByGm(document)) return;
+    if (sameAsStored && document && JSON.stringify(value) !== JSON.stringify(strictest)) {
+      await game.settings.set(Constants.MODULE_ID, key, strictest);
+    }
+    await game.settings.set(Constants.MODULE_ID, key, value);
+  }
+
+  /**
+   * A world setting that only counts when a GM wrote it. Foundry lets any
+   * role with "Modify configuration settings" write world settings, and a
+   * module cannot restrict that on the server; but the server stamps who
+   * wrote a setting last (`_stats.lastModifiedBy`, which clients cannot set).
+   * So: never written → `fallback`; last written by a GM → its value; by
+   * anyone else, or by a user who no longer exists → `untrusted`.
+   */
+  static #gmWritten(key, fallback, untrusted) {
+    if (!ModuleSettings.#isSettingRegistered(key)) return fallback;
+    const document = ModuleSettings.#worldSetting(key);
+    if (!document) return fallback;
+    if (!ModuleSettings.#writtenByGm(document)) return untrusted;
+    return game.settings.get(Constants.MODULE_ID, key) ?? fallback;
+  }
+
+  /**
+   * The stored Setting document of one of this module's world settings, or
+   * null before it is first written. Foundry finds it by key in the world's
+   * settings (a scan); only the inline script checks read it.
+   */
+  static #worldSetting(key) {
+    return game.settings.storage?.get?.("world")?.getSetting?.(`${Constants.MODULE_ID}.${key}`) ?? null;
+  }
+
+  /** Whether a GM wrote `document` last, by the server's stamp; a writer no longer in the world is not. */
+  static #writtenByGm(document) {
+    const authorId = document?._stats?.lastModifiedBy ?? null;
+    const author = game.users?.get?.(authorId) ?? (authorId && game.user?.id === authorId ? game.user : null);
+    return author?.isGM === true;
   }
 
   // Gem removal check ----------------------------------------------------------

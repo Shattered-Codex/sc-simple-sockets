@@ -11,6 +11,20 @@ export class ActivityTransferService {
   static UPDATE_OPTION_SKIP_REMOVE_EXISTING = "skipRemoveExisting";
   static UPDATE_OPTION_EXTRA_UPDATE_DATA = "extraUpdateData";
   static UPDATE_OPTION_EFFECT_ID_MAP = "effectIdMap";
+  /**
+   * Gem events: `{ controlled: [gemActivityId], granted: [gemActivityId] }`.
+   * A controlled activity is copied only when it is granted (architecture.md §13.2).
+   */
+  static UPDATE_OPTION_ACTIVITY_SELECTION = "activitySelection";
+  /**
+   * Gem events, a grant swap (architecture.md §15.2): `{ remove: [hostActivityId] }`.
+   * The slot's other copies stay; the removed ones are deleted and the new
+   * ones added in the same update, and the slot's socketActivities entry is
+   * merged instead of replaced.
+   */
+  static UPDATE_OPTION_APPEND = "appendActivities";
+  /** Gem events: `{ [gemActivityId]: tempId }`, the copies a temporary grant makes (§17.3). */
+  static UPDATE_OPTION_TEMP = "temporaryActivities";
 
   static async applyFromGem(hostItem, slotIndex, gemItem, options = {}) {
     hostItem = ItemSheetSync.resolve(hostItem);
@@ -19,17 +33,25 @@ export class ActivityTransferService {
       return;
     }
 
-    const { extraUpdateData, updateOptions, effectIdMap } = ActivityTransferService.#splitUpdateOptions(options);
+    const { extraUpdateData, updateOptions, effectIdMap, activitySelection, append, temporary } = ActivityTransferService.#splitUpdateOptions(options);
 
-    if (!options?.[Constants.MODULE_ID]?.[ActivityTransferService.UPDATE_OPTION_SKIP_REMOVE_EXISTING]) {
+    if (!append && !options?.[Constants.MODULE_ID]?.[ActivityTransferService.UPDATE_OPTION_SKIP_REMOVE_EXISTING]) {
       await ActivityTransferService.removeForSlot(hostItem, slotIndex, options);
     }
+    // A swap writes its removals and the slot entry field by field with whatever it adds:
+    // the whole entry written at once would merge with the stored one and keep removed metadata.
+    const entryPath = `flags.${Constants.MODULE_ID}.${Constants.FLAG_SOCKET_ACTIVITIES}.${slotIndex}`;
+    const withAppend = (data, created = {}) => {
+      if (!append) return data;
+      const { [entryPath]: _wholeEntry, ...rest } = data;
+      return { ...rest, ...ActivityTransferService.#appendUpdate(hostItem, slotIndex, gemItem, append, created) };
+    };
 
     const identity = ItemResolver.getSourceMeta(gemItem);
     const sourceActivities = gemItem.system?.activities?.contents ?? [];
     if (!sourceActivities.length) {
-      if (Object.keys(extraUpdateData).length) {
-        await ActivityTransferService.#updateHostItem(hostItem, extraUpdateData, updateOptions, {
+      if (Object.keys(withAppend(extraUpdateData)).length) {
+        await ActivityTransferService.#updateHostItem(hostItem, withAppend(extraUpdateData), updateOptions, {
           reason: "extraUpdateData-only"
         });
       }
@@ -45,6 +67,7 @@ export class ActivityTransferService {
     const payloads = {};
     let sort = ActivityTransferService.#nextActivitySort(hostItem);
     for (const activity of sourceActivities) {
+      if (activitySelection.controlled.has(activity.id) && !activitySelection.granted.has(activity.id)) continue;
       const original = activity.toObject();
       const type = original.type;
       const config = CONFIG.DND5E.activityTypes[type];
@@ -65,10 +88,12 @@ export class ActivityTransferService {
       ActivityTransferService.#remapActivityEffectReferences(createData, effectIdMap, gemItem);
       createData.flags ??= {};
       createData.flags[Constants.MODULE_ID] ??= {};
+      const tempId = temporary[activity.id] ?? null;
       createData.flags[Constants.MODULE_ID][Constants.FLAG_SOURCE_GEM] = {
         uuid: gemItem.uuid,
         slot: slotIndex,
-        sourceId: activity.id
+        sourceId: activity.id,
+        ...(tempId ? { temp: tempId } : {})
       };
 
       const doc = new ActivityClass({ type, ...createData }, { parent: hostItem });
@@ -91,13 +116,14 @@ export class ActivityTransferService {
         gemImg: identity.img,
         gemName: identity.name,
         gemUuid: gemItem.uuid,
-        activityName: original.name
+        activityName: original.name,
+        ...(tempId ? { temp: tempId } : {})
       };
     }
 
     if (!createdIds.length) {
-      if (Object.keys(extraUpdateData).length) {
-        await ActivityTransferService.#updateHostItem(hostItem, extraUpdateData, updateOptions, {
+      if (Object.keys(withAppend(extraUpdateData)).length) {
+        await ActivityTransferService.#updateHostItem(hostItem, withAppend(extraUpdateData), updateOptions, {
           reason: "applyFromGem-no-created-activities"
         });
       }
@@ -124,9 +150,66 @@ export class ActivityTransferService {
     }
     const flagPath = `flags.${Constants.MODULE_ID}.${Constants.FLAG_SOCKET_ACTIVITIES}.${slotIndex}`;
     updateData[flagPath] = flagPayload;
-    await ActivityTransferService.#updateHostItem(hostItem, updateData, updateOptions, {
+    await ActivityTransferService.#updateHostItem(hostItem, withAppend(updateData, { ids: createdIds, meta: activityMeta }), updateOptions, {
       reason: "applyFromGem"
     });
+  }
+
+  /**
+   * The update data of a swap (UPDATE_OPTION_APPEND): the removed copies
+   * deleted, and the slot's socketActivities entry kept with them out and
+   * the `created` ones in. The entry is written field by field, with an
+   * explicit deletion per removed activityMeta key, as buildSlotRemovalUpdate
+   * does. Copies of other gems or slots are never touched.
+   */
+  static #appendUpdate(hostItem, slotIndex, gemItem, append, { ids = [], meta = {} } = {}) {
+    const data = {};
+    const activitySource = hostItem.toObject().system?.activities ?? {};
+    const removed = new Set(append.remove);
+    for (const id of removed) {
+      if (Object.prototype.hasOwnProperty.call(activitySource, id)) Compatibility.addDeletion(data, `system.activities.${id}`);
+    }
+    const path = `flags.${Constants.MODULE_ID}.${Constants.FLAG_SOCKET_ACTIVITIES}.${slotIndex}`;
+    const stored = hostItem.getFlag(Constants.MODULE_ID, Constants.FLAG_SOCKET_ACTIVITIES)?.[slotIndex];
+    const entry = stored && typeof stored === "object" ? stored : null;
+    const keptIds = (Array.isArray(entry?.activityIds) ? entry.activityIds : []).filter((id) => !removed.has(id));
+    const activityIds = [...keptIds, ...ids.filter((id) => !keptIds.includes(id))];
+    if (!activityIds.length) {
+      if (entry) Compatibility.addDeletion(data, path);
+      return data;
+    }
+    if (!entry) {
+      const identity = ItemResolver.getSourceMeta(gemItem);
+      data[path] = { gemUuid: gemItem.uuid, gemName: identity.name, gemImg: identity.img, activityIds, activityMeta: meta };
+      return data;
+    }
+    data[`${path}.activityIds`] = activityIds;
+    for (const id of Object.keys(entry.activityMeta ?? {})) {
+      if (removed.has(id)) Compatibility.addDeletion(data, `${path}.activityMeta.${id}`);
+    }
+    for (const [id, value] of Object.entries(meta)) data[`${path}.activityMeta.${id}`] = value;
+    return data;
+  }
+
+  /**
+   * Removes some copies of socketed activities (a temporary grant that ends):
+   * `removals` maps a slot to host activity ids. One host update deletes them
+   * and their socketActivities metadata, with the options' extra update data
+   * (the sockets) in the same write.
+   */
+  static async removeCopies(hostItem, removals, options = {}) {
+    hostItem = ItemSheetSync.resolve(hostItem);
+    if (!hostItem) return;
+    const { extraUpdateData, updateOptions } = ActivityTransferService.#splitUpdateOptions(options);
+    const data = { ...extraUpdateData };
+    if (ActivityTransferService.#hasActivitiesField(hostItem)) {
+      for (const [slotIndex, ids] of removals) {
+        if (ids.length) Object.assign(data, ActivityTransferService.#appendUpdate(hostItem, slotIndex, null, { remove: ids }));
+      }
+    }
+    if (Object.keys(data).length) {
+      await ActivityTransferService.#updateHostItem(hostItem, data, updateOptions, { reason: "removeCopies" });
+    }
   }
 
   static async removeForSlot(hostItem, slotIndex, options = {}) {
@@ -518,6 +601,17 @@ export class ActivityTransferService {
     const effectIdMap = ActivityTransferService.#normalizeEffectIdMap(
       moduleOptions?.[ActivityTransferService.UPDATE_OPTION_EFFECT_ID_MAP]
     );
+    const rawAppend = moduleOptions?.[ActivityTransferService.UPDATE_OPTION_APPEND];
+    const append = rawAppend && typeof rawAppend === "object"
+      ? { remove: Array.isArray(rawAppend.remove) ? rawAppend.remove.map(String) : [] }
+      : null;
+    const rawTemporary = moduleOptions?.[ActivityTransferService.UPDATE_OPTION_TEMP];
+    const temporary = rawTemporary && typeof rawTemporary === "object" ? { ...rawTemporary } : {};
+    const rawSelection = moduleOptions?.[ActivityTransferService.UPDATE_OPTION_ACTIVITY_SELECTION];
+    const activitySelection = {
+      controlled: new Set(Array.isArray(rawSelection?.controlled) ? rawSelection.controlled : []),
+      granted: new Set(Array.isArray(rawSelection?.granted) ? rawSelection.granted : [])
+    };
 
     const updateOptions = { ...options };
     if (moduleOptions && typeof moduleOptions === "object") {
@@ -525,6 +619,9 @@ export class ActivityTransferService {
       delete nextModuleOptions[ActivityTransferService.UPDATE_OPTION_EXTRA_UPDATE_DATA];
       delete nextModuleOptions[ActivityTransferService.UPDATE_OPTION_SKIP_REMOVE_EXISTING];
       delete nextModuleOptions[ActivityTransferService.UPDATE_OPTION_EFFECT_ID_MAP];
+      delete nextModuleOptions[ActivityTransferService.UPDATE_OPTION_ACTIVITY_SELECTION];
+      delete nextModuleOptions[ActivityTransferService.UPDATE_OPTION_APPEND];
+      delete nextModuleOptions[ActivityTransferService.UPDATE_OPTION_TEMP];
       if (Object.keys(nextModuleOptions).length) {
         updateOptions[Constants.MODULE_ID] = nextModuleOptions;
       } else {
@@ -532,7 +629,7 @@ export class ActivityTransferService {
       }
     }
 
-    return { extraUpdateData, updateOptions, effectIdMap };
+    return { extraUpdateData, updateOptions, effectIdMap, activitySelection, append, temporary };
   }
 
   static #normalizeEffectIdMap(value) {

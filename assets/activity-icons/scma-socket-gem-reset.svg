@@ -1,0 +1,13 @@
+<!--
+  Gem Reset (SC - Simple Sockets): a cut gem inside a counter-clockwise arrow,
+  drawn for this module in the palette of the other scma-socket-* icons.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <path fill="#F1C550" d="M256 40C152.6 40 64.7 109.4 37.5 205.3l-37.5-11.4 22.7 117.6 86.9-82.2-35.8-10.9C96.3 147.4 170.2 92 256 92c107 0 194 87 194 194S363 480 256 480c-60.4 0-114.4-27.7-150-71l-40.5 33C110.9 497.5 180.4 532 256 532c135.6 0 246-110.4 246-246S391.6 40 256 40z" transform="translate(0 -26)"/>
+  <path fill="#4B86DB" d="M190 168h132l54 66-120 150-120-150z"/>
+  <path fill="#8DB8F0" d="M190 168h132l-30 66h-72z"/>
+  <path fill="#2F5FA8" d="M136 234h84l36 150z"/>
+  <path fill="#6FA2E6" d="M220 234h72l-36 150z"/>
+  <path fill="#3A70C0" d="M292 234h84L256 384z"/>
+  <path fill="#C89B3C" d="M190 168l30 66h-84zm132 0l54 66h-84z" opacity=".55"/>
+</svg>

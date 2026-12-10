@@ -14,12 +14,20 @@ import { ItemResolver } from "../../ItemResolver.js";
 import { GemConcealmentService } from "../../../domain/gems/GemConcealmentService.js";
 import { GemBreakService } from "../../../domain/gems/GemBreakService.js";
 import { SocketSlot } from "../../model/SocketSlot.js";
+import { GemEventPlanner } from "../../services/GemEventPlanner.js";
+import { GemEventPromptService } from "../../services/GemEventPromptService.js";
+import { GemEventChatService } from "../../services/GemEventChatService.js";
+import { GemEventIndex } from "../../services/GemEventIndex.js";
+import { GemAutomationRunner } from "../../services/GemAutomationRunner.js";
+import { restCounts } from "../../../domain/gems/events/gemEventRests.js";
 import { ScMoreActivitiesGemReloadActivity } from "./activities/gem-reload/ScMoreActivitiesGemReloadActivity.js";
 import { ScMoreActivitiesGemReloadActivityData } from "./activities/gem-reload/ScMoreActivitiesGemReloadActivityData.js";
 import { ScMoreActivitiesGemReloadActivitySheet } from "./activities/gem-reload/ScMoreActivitiesGemReloadActivitySheet.js";
 import { ScMoreActivitiesGemRepairActivity } from "./activities/gem-repair/ScMoreActivitiesGemRepairActivity.js";
 import { ScMoreActivitiesGemRepairActivityData } from "./activities/gem-repair/ScMoreActivitiesGemRepairActivityData.js";
 import { ScMoreActivitiesGemRepairActivitySheet } from "./activities/gem-repair/ScMoreActivitiesGemRepairActivitySheet.js";
+import { ScMoreActivitiesGemResetActivity } from "./activities/gem-reset/ScMoreActivitiesGemResetActivity.js";
+import { ScMoreActivitiesGemResetActivitySheet } from "./activities/gem-reset/ScMoreActivitiesGemResetActivitySheet.js";
 import { ScMoreActivitiesSocketExtractionActivity } from "./activities/socket-extraction/ScMoreActivitiesSocketExtractionActivity.js";
 import { ScMoreActivitiesSocketExtractionActivityData } from "./activities/socket-extraction/ScMoreActivitiesSocketExtractionActivityData.js";
 import { ScMoreActivitiesSocketExtractionActivitySheet } from "./activities/socket-extraction/ScMoreActivitiesSocketExtractionActivitySheet.js";
@@ -70,7 +78,7 @@ export class ScMoreActivitiesIntegration {
     return true;
   }
 
-  static handleQuery = async (payload = {}) => {
+  static handleQuery = async (payload = {}, context = {}) => {
     if (!game?.user?.isGM) {
       return ScMoreActivitiesIntegration.#failure(
         "gm-required",
@@ -79,8 +87,24 @@ export class ScMoreActivitiesIntegration {
       );
     }
 
-    return ScMoreActivitiesIntegration.#executeRequest(payload, {
-      bypassPermission: true
+    // Foundry v14 names the sender of a query: the user the payload claims is
+    // only accepted when it is that sender. Foundry v13 does not, so the
+    // payload's user is used as before, but nothing that needs a verified
+    // sender (a gem event answer given in advance) is accepted from it.
+    const sender = context?.user ?? null;
+    const claimed = ScMoreActivitiesIntegration.#normalizeUserId(payload?.requestUserId ?? null);
+    if (sender && claimed && claimed !== sender.id) {
+      return ScMoreActivitiesIntegration.#failure(
+        "invalid-request-user",
+        "SCSockets.Integrations.ScMoreActivities.Warnings.InvalidRequest",
+        "The socket activity request is no longer valid."
+      );
+    }
+
+    return ScMoreActivitiesIntegration.#executeRequest(sender ? { ...payload, requestUserId: sender.id } : payload, {
+      bypassPermission: true,
+      requestUser: sender,
+      senderVerified: Boolean(sender)
     });
   };
 
@@ -229,17 +253,62 @@ export class ScMoreActivitiesIntegration {
   }
 
   static async reloadGem(activity, { item = null, gemItem = null, slotIndex = null } = {}) {
+    const hostItem = item ?? ScMoreActivitiesIntegration.getHostItem(activity);
+    // Gem events: the slot is fixed now. An owner whose request goes to the
+    // GM answers the choice here, before dispatching; otherwise the client
+    // that executes the reload asks the owner itself (architecture.md §4.3).
+    // Checked synchronously first: a reload without events awaits nothing new.
+    const plannedSlot = Number.isInteger(slotIndex) ? SocketStore.peekSlots(hostItem)[slotIndex] ?? null : null;
+    const gemEvents = hostItem && gemItem && plannedSlot && GemEventPlanner.concernsInsertion(gemItem, plannedSlot)
+      ? await ScMoreActivitiesIntegration.#prepareReloadGemEvents(hostItem, gemItem, slotIndex)
+      : { concerned: false };
+    if (gemEvents.failure) {
+      return gemEvents.failure;
+    }
     return ScMoreActivitiesIntegration.#dispatchRequest(
       ScMoreActivitiesIntegration.#buildRequest("reload-gem", activity, {
         gemUuid: gemItem?.uuid ?? null,
         itemUuid: item?.uuid ?? null,
-        slotIndex: slotIndex === null || slotIndex === undefined ? null : slotIndex
+        slotIndex: slotIndex === null || slotIndex === undefined ? null : slotIndex,
+        ...(gemEvents.choices ? { gemEventChoices: gemEvents.choices } : {})
       }),
       {
-        hostItem: item ?? ScMoreActivitiesIntegration.getHostItem(activity),
-        type: SC_MORE_ACTIVITIES_ACTIVITY_TYPES.GEM_RELOAD
+        hostItem,
+        type: SC_MORE_ACTIVITIES_ACTIVITY_TYPES.GEM_RELOAD,
+        ...(gemEvents.concerned ? { timeout: GemEventPromptService.TIMEOUT_MS + SC_MORE_ACTIVITIES_QUERY_TIMEOUT / 4 } : {})
       }
     );
+  }
+
+  /**
+   * `{ concerned, choices?, failure? }`. Only a player owner whose reload
+   * goes to the GM answers here; the GM accepts that answer because the
+   * query names its sender as an owner.
+   */
+  static async #prepareReloadGemEvents(hostItem, gemItem, slotIndex) {
+    const slot = Number.isInteger(slotIndex) ? SocketStore.peekSlots(hostItem)[slotIndex] ?? null : null;
+    if (!hostItem || !gemItem || !slot || !GemEventPlanner.concernsInsertion(gemItem, slot)) {
+      return { concerned: false };
+    }
+    const dispatched = !game?.user?.isGM && !(await ScMoreActivitiesIntegration.#canEditSockets(hostItem, "reload-gem"));
+    // Before Foundry v14 the GM cannot tell who sent a query, so it would not
+    // accept this answer: let it ask the owner instead of asking twice.
+    const senderKnown = Number(game?.release?.generation) >= 14;
+    if (!dispatched || !senderKnown || !GemEventPromptService.canAnswer(hostItem, game.user)) {
+      return { concerned: true };
+    }
+    const planned = await GemEventPlanner.planInsertion({ hostItem, slotIndex, slot, gemItem, options: {} });
+    if (planned.reason) {
+      return {
+        concerned: true,
+        failure: ScMoreActivitiesIntegration.#failure(planned.reason, null, planned.notice ?? "")
+      };
+    }
+    // Only an owner's own pick travels with the request; draws and "grant all"
+    // are left to the client that executes the reload (§13.4).
+    const grant = planned.plan?.state?.inserted?.grant;
+    const answered = grant && !grant.rolled && grant.userId === game.user?.id && grant.keys.length > 0;
+    return { concerned: true, ...(answered ? { choices: { inserted: grant.keys } } : {}) };
   }
 
   static #registerActivities(activitiesApi) {
@@ -248,6 +317,7 @@ export class ScMoreActivitiesIntegration {
       ScMoreActivitiesIntegration.#registerSocketExtractionActivity(activitiesApi),
       ScMoreActivitiesIntegration.#registerGemReloadActivity(activitiesApi),
       ScMoreActivitiesIntegration.#registerGemRepairActivity(activitiesApi),
+      ScMoreActivitiesIntegration.#registerGemResetActivity(activitiesApi),
       ScMoreActivitiesIntegration.#registerSocketRechargeActivity(activitiesApi),
       ScMoreActivitiesIntegration.#registerSocketPoolRechargeActivity(activitiesApi)
     ];
@@ -431,6 +501,50 @@ export class ScMoreActivitiesIntegration {
     });
   }
 
+  static #registerGemResetActivity(activitiesApi) {
+    return activitiesApi.registerType({
+      moduleId: Constants.MODULE_ID,
+      type: SC_MORE_ACTIVITIES_ACTIVITY_TYPES.GEM_RESET,
+      label: "SCSockets.Integrations.ScMoreActivities.GemReset.Title",
+      hint: "SCSockets.Integrations.ScMoreActivities.GemReset.Hint",
+      icon: SC_MORE_ACTIVITIES_ICONS.GEM_RESET,
+      documentClass: ScMoreActivitiesGemResetActivity,
+      // No options of its own: the base activity data.
+      dataModel: dnd5e.dataModels.activity.BaseActivityData,
+      sheetClass: ScMoreActivitiesGemResetActivitySheet,
+      configurable: true,
+      category: "sockets",
+      ui: {
+        scope: "external",
+        group: "sockets",
+        groupId: SC_MORE_ACTIVITIES_GROUP.id,
+        groupLabel: SC_MORE_ACTIVITIES_GROUP.label,
+        groupIcon: SC_MORE_ACTIVITIES_GROUP.icon,
+        groupOrder: SC_MORE_ACTIVITIES_GROUP.order,
+        order: 158
+      },
+      tags: ["sockets", "gem", "inventory", "reset", "events"],
+      compatibility: {
+        dnd5e: "5.x",
+        scMoreActivities: {
+          moduleId: SC_MORE_ACTIVITIES_MODULE_ID,
+          required: true
+        },
+        scSimpleSockets: {
+          moduleId: Constants.MODULE_ID,
+          required: true
+        }
+      },
+      templates: [`modules/${Constants.MODULE_ID}/templates/integrations/sc-more-activities/socket-gem-reset-effect.hbs`],
+      ownership: {
+        execute: "item-owner",
+        hostItem: "activity-item",
+        mutation: "owner"
+      },
+      source: Constants.MODULE_ID
+    });
+  }
+
   static #registerSocketRechargeActivity(activitiesApi) {
     return activitiesApi.registerType({
       moduleId: Constants.MODULE_ID,
@@ -530,7 +644,7 @@ export class ScMoreActivitiesIntegration {
     };
   }
 
-  static async #dispatchRequest(request, { hostItem = null, type = null } = {}) {
+  static async #dispatchRequest(request, { hostItem = null, type = null, timeout = SC_MORE_ACTIVITIES_QUERY_TIMEOUT } = {}) {
     if (type && !ScMoreActivitiesIntegration.isTypeEnabled(type)) {
       return ScMoreActivitiesIntegration.#failure(
         "activity-disabled",
@@ -558,7 +672,7 @@ export class ScMoreActivitiesIntegration {
 
     try {
       return await gm.query(SC_MORE_ACTIVITIES_QUERY_ID, request, {
-        timeout: SC_MORE_ACTIVITIES_QUERY_TIMEOUT
+        timeout
       });
     } catch (error) {
       return ScMoreActivitiesIntegration.#failure(
@@ -570,7 +684,7 @@ export class ScMoreActivitiesIntegration {
     }
   }
 
-  static async #executeRequest(payload = {}, { bypassPermission = false, requestUser = null } = {}) {
+  static async #executeRequest(payload = {}, { bypassPermission = false, requestUser = null, senderVerified = true } = {}) {
     const activity = payload.activityUuid ? await ScMoreActivitiesIntegration.#fromUuid(payload.activityUuid) : null;
     const hostItem = payload.itemUuid ? await ScMoreActivitiesIntegration.#resolveItem(payload.itemUuid) : null;
     const effectiveItem = hostItem ?? ScMoreActivitiesIntegration.getHostItem(activity);
@@ -616,7 +730,11 @@ export class ScMoreActivitiesIntegration {
       return ScMoreActivitiesIntegration.#executeExtractGem(effectiveItem, payload, { bypassPermission });
     }
     if (payload.operation === "reload-gem") {
-      return ScMoreActivitiesIntegration.#executeReloadGem(effectiveItem, activity, payload, { bypassPermission });
+      return ScMoreActivitiesIntegration.#executeReloadGem(effectiveItem, activity, payload, {
+        bypassPermission,
+        requestUser: user,
+        senderVerified
+      });
     }
     if (payload.operation === "recharge-gem") {
       return ScMoreActivitiesIntegration.#executeRechargeGem(effectiveItem, payload, { bypassPermission });
@@ -728,7 +846,7 @@ export class ScMoreActivitiesIntegration {
     });
   }
 
-  static async #executeReloadGem(item, activity, payload, { bypassPermission = false } = {}) {
+  static async #executeReloadGem(item, activity, payload, { bypassPermission = false, requestUser = null, senderVerified = true } = {}) {
     const slotIndex = ScMoreActivitiesIntegration.#parseSlotIndex(payload.slotIndex);
     const gemUuid = String(payload.gemUuid ?? "").trim();
     const sourceActor = ScMoreActivitiesIntegration.#getReloadSourceActor(activity);
@@ -756,6 +874,28 @@ export class ScMoreActivitiesIntegration {
         "SCSockets.Integrations.ScMoreActivities.GemReload.Warnings.GemNotFound",
         "The selected gem is no longer available in the source actor inventory."
       );
+    }
+
+    // Gem events, planned before the queued write. An answer in the request
+    // counts only when its sender (the request user) is a GM or an owner.
+    const plannedSlot = SocketStore.peekSlots(item)[slotIndex] ?? null;
+    let gemEventPlan = null;
+    if (plannedSlot && !ScMoreActivitiesIntegration.#slotHasGem(plannedSlot)
+      && GemEventPlanner.concernsInsertion(gemItem, plannedSlot)) {
+      const planned = await GemEventPlanner.planInsertion({
+        hostItem: item,
+        slotIndex,
+        slot: plannedSlot,
+        gemItem,
+        // An answer in advance needs a verified requester: the query sender
+        // on a GM (Foundry v14), or this user locally. Otherwise the owner is asked.
+        options: { gemEventChoices: senderVerified ? (payload.gemEventChoices ?? null) : null },
+        choicesUser: requestUser ?? game.user
+      });
+      if (planned.reason) {
+        return ScMoreActivitiesIntegration.#failure(planned.reason, null, planned.notice ?? "");
+      }
+      gemEventPlan = planned.plan;
     }
 
     const result = await SocketService.mutateSockets(item, async (currentItem) => {
@@ -819,10 +959,32 @@ export class ScMoreActivitiesIntegration {
         );
       }
 
+      // The gem's automations were edited, or other Inserted automations hold on the host now
+      // (CR-6 §16.4), while the pick was open; or the gem gained events (or a decision) after it
+      // was found to have none: nothing is inserted without a current plan, as SocketService.addGem
+      // does. A gem without event flags leaves the check in O(1).
+      if (gemEventPlan
+        ? !GemEventPlanner.planStillHolds(gemEventPlan, currentGemItem, currentItem)
+        : GemEventPlanner.concernsInsertion(currentGemItem, slot)) {
+        return ScMoreActivitiesIntegration.#failure(
+          GemEventPlanner.REASON_CHANGED,
+          "SCSockets.GemEventRuntime.Toast.Changed",
+          "The gem's events changed while the choice was open. Nothing was inserted; try again."
+        );
+      }
       const previousSlots = foundry.utils.deepClone(slots);
       const nextSlots = foundry.utils.deepClone(slots);
       const gemSnapshot = ItemResolver.snapshotOne(currentGemItem);
-      nextSlots[slotIndex] = SocketSlot.fillFromGem(nextSlots[slotIndex], currentGemItem, gemSnapshot, slotIndex);
+      nextSlots[slotIndex] = SocketSlot.fillFromGem(
+        nextSlots[slotIndex],
+        currentGemItem,
+        gemEventPlan?.projection
+          ? GemEventPlanner.projectSnapshot(gemSnapshot, gemEventPlan.projection, { gemUuid: currentGemItem?.uuid ?? null })
+          : gemSnapshot,
+        slotIndex,
+        gemEventPlan?.state ?? null,
+        gemEventPlan?.marker ?? null
+      );
       ItemResolver.normalizeSocketSlots(nextSlots);
 
       const mutationOptions = ScMoreActivitiesIntegration.#buildSocketMutationOptions({ bypassPermission });
@@ -841,18 +1003,51 @@ export class ScMoreActivitiesIntegration {
           );
         }
 
-        const effectIdMap = await EffectService.applyGemEffects(currentItem, slotIndex, currentGemItem, mutationOptions);
+        const effectIdMap = await EffectService.applyGemEffects(
+          currentItem,
+          slotIndex,
+          currentGemItem,
+          mutationOptions,
+          gemEventPlan?.effects ?? null
+        );
         await ActivityTransferService.applyFromGem(currentItem, slotIndex, currentGemItem, {
           ...mutationOptions,
           [Constants.MODULE_ID]: {
             ...(mutationOptions?.[Constants.MODULE_ID] ?? {}),
             [ActivityTransferService.UPDATE_OPTION_SKIP_REMOVE_EXISTING]: true,
             [ActivityTransferService.UPDATE_OPTION_EFFECT_ID_MAP]: effectIdMap,
+            [ActivityTransferService.UPDATE_OPTION_ACTIVITY_SELECTION]: gemEventPlan?.activities ?? null,
             [ActivityTransferService.UPDATE_OPTION_EXTRA_UPDATE_DATA]: {
-              [`flags.${Constants.MODULE_ID}.${Constants.FLAGS.sockets}`]: nextSlots
+              [`flags.${Constants.MODULE_ID}.${Constants.FLAGS.sockets}`]: nextSlots,
+              ...(gemEventPlan ? GemEventIndex.itemFlagUpdate(currentItem, nextSlots) : {})
             }
           }
         });
+        // With gem events, a socket write a hook cancelled, or a grant that was not
+        // created, is a failure, not a reload.
+        if (gemEventPlan && (
+          SocketStore.peekSlots(currentItem)[slotIndex]?._gemInstanceId !== nextSlots[slotIndex]?._gemInstanceId
+          || !ScMoreActivitiesIntegration.#grantsMaterialized(currentItem, slotIndex, gemEventPlan.expected)
+          || !GemEventIndex.itemFlagStored(currentItem)
+        )) {
+          await ScMoreActivitiesIntegration.#rollbackReloadMutation(
+            currentItem,
+            sourceActor,
+            slotIndex,
+            previousSlots,
+            gemSnapshot,
+            mutationOptions,
+            { consumedGem }
+          );
+          return ScMoreActivitiesIntegration.#failure(
+            "socket-write-cancelled",
+            "SCSockets.Integrations.ScMoreActivities.GemReload.Warnings.SocketFailed",
+            "Could not socket the selected gem."
+          );
+        }
+        // The insertion's rest generations, once, right after the write that stored its pending
+        // picks, before any other await: a rest before it is kept by the picks, one after it ends them.
+        if (gemEventPlan) gemEventPlan.rests = restCounts(currentItem?.actor);
       } catch (error) {
         await ScMoreActivitiesIntegration.#rollbackReloadMutation(
           currentItem,
@@ -871,6 +1066,7 @@ export class ScMoreActivitiesIntegration {
         );
       }
 
+      if (gemEventPlan) gemEventPlan.gemInstanceId = nextSlots[slotIndex]?._gemInstanceId ?? null;
       const gemName = currentGemItem.name ?? "";
       return Object.freeze({
         ok: true,
@@ -887,6 +1083,15 @@ export class ScMoreActivitiesIntegration {
         )
       });
     }, { bypassPermission });
+
+    if (gemEventPlan && (result?.ok === true || result?.success === true)) {
+      // Captured by the commit, before it stored the pending picks.
+      const rests = gemEventPlan.rests ?? restCounts(item?.actor);
+      for (const notice of gemEventPlan.notices) ui.notifications?.warn?.(notice);
+      await GemEventChatService.post(gemEventPlan.messages);
+      // Exactly the Inserted automations the plan fired, once the reload is through (CR-6 §15.6).
+      await GemAutomationRunner.runInserted({ hostItem: item, slotIndex, gemInstanceId: gemEventPlan.gemInstanceId, run: gemEventPlan.run, rests });
+    }
 
     if (result?.ok === true || result?.ok === false) {
       return result;
@@ -1204,7 +1409,8 @@ export class ScMoreActivitiesIntegration {
     }
 
     try {
-      await SocketStore.setSlots(hostItem, previousSlots, options);
+      // The index's item flag follows the restored sockets in the same write.
+      await SocketStore.setSlots(hostItem, previousSlots, options, GemEventIndex.itemFlagUpdate(hostItem, previousSlots));
     } catch (error) {
       console.warn(`[${Constants.MODULE_ID}] reload-gem rollback could not restore slot state:`, error);
     }
@@ -1218,6 +1424,18 @@ export class ScMoreActivitiesIntegration {
     } catch (error) {
       console.warn(`[${Constants.MODULE_ID}] reload-gem rollback could not restore the consumed gem:`, error);
     }
+  }
+
+  /** Whether every grant the plan expects has its copy on the host, for this socket. */
+  static #grantsMaterialized(hostItem, slotIndex, expected = []) {
+    if (!expected.length) return true;
+    const fromSlot = (document) => {
+      const origin = document?.flags?.[Constants.MODULE_ID]?.[Constants.FLAG_SOURCE_GEM];
+      return Number(origin?.slot) === Number(slotIndex) ? origin?.sourceId : null;
+    };
+    const effects = new Set((hostItem?.effects?.contents ?? []).map(fromSlot).filter(Boolean));
+    const activities = new Set(Object.values(hostItem?.toObject?.().system?.activities ?? {}).map(fromSlot).filter(Boolean));
+    return expected.every((ref) => (ref.type === "effect" ? effects : activities).has(ref.id));
   }
 
   static #buildSocketMutationOptions(options = {}) {

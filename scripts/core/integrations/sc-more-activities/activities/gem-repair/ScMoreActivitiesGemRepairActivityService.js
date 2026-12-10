@@ -224,9 +224,9 @@ export class ScMoreActivitiesGemRepairActivityService {
     const picked = await ScMoreActivitiesGemPickerApp.pick({
       title: Constants.localize(`${text}.Title`, breaking ? "Choose Gems to Break" : "Choose Gems to Repair"),
       subtitle: limit === null
-        ? game.i18n?.format?.(`${text}.SubtitleAll`, { actor: actor.name, count })
+        ? Constants.formatCount(`${text}.SubtitleAll`, { actor: actor.name, count })
           ?? `${actor.name} has ${count} gems to choose from.`
-        : game.i18n?.format?.(`${text}.Subtitle`, { actor: actor.name, count, limit })
+        : Constants.formatCount(`${text}.Subtitle`, { actor: actor.name, count, limit })
           ?? `${actor.name} has ${count} gems to choose from. Choose up to ${limit}.`,
       confirmLabel: Constants.localize(`${text}.Confirm`, breaking ? "Break" : "Repair"),
       confirmIcon: breaking ? "fa-solid fa-gem" : "fa-solid fa-screwdriver-wrench",
@@ -236,8 +236,8 @@ export class ScMoreActivitiesGemRepairActivityService {
       // is never preselected: it should not happen by confirming a default.
       selected: !breaking && (limit === null || count <= limit) ? entries.map((entry) => entry.uuid) : [],
       selectionLabel: (selected, max) => (max === null
-        ? game.i18n?.format?.(`${I18N}.App.Selected`, { count: selected }) ?? `${selected} selected`
-        : game.i18n?.format?.(`${I18N}.App.SelectedOf`, { count: selected, limit: max })
+        ? Constants.formatCount(`${I18N}.App.Selected`, { count: selected }) ?? `${selected} selected`
+        : Constants.formatCount(`${I18N}.App.SelectedOf`, { count: selected, limit: max })
           ?? `${selected} of ${max} selected`),
       gems: entries
     });

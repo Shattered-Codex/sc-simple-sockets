@@ -1,5 +1,6 @@
 import { Constants } from "../Constants.js";
 import { ModuleSettings } from "./ModuleSettings.js";
+import { saveQueue, saveSelectSetting } from "./selectSettingSave.js";
 import { GemCheckService } from "../services/GemCheckService.js";
 import { SocketLimitService } from "../services/SocketLimitService.js";
 import { socketLimitFieldSource } from "../helpers/socketLimitValue.js";
@@ -429,7 +430,7 @@ export class SocketsConfigApp extends BaseApplication {
           active: this.#activeTab === TAB_PERMISSIONS,
           title: strings.tabs.permissions,
           hint: strings.tabs.permissionsHint,
-          fields: this.#buildPermissionFields()
+          fields: [...this.#buildPermissionFields(), ...this.#buildGemEventsFields()]
         },
         {
           id: TAB_CHECKS,
@@ -604,6 +605,170 @@ export class SocketsConfigApp extends BaseApplication {
         "The minimum role required to remove gems from slots."
       )
     ];
+  }
+
+  // ---------------------------------------------------------------------------
+  // Gem events (#67): who besides the GM sees a gem's Events pane
+  // ---------------------------------------------------------------------------
+
+  /** The setting key, once the gem events setting is registered. */
+  static #gemEventsVisibilityKey() {
+    const key = ModuleSettings.SETTING_GEM_EVENTS_PLAYER_VISIBILITY;
+    return key && game.settings?.settings?.has?.(`${Constants.MODULE_ID}.${key}`) ? key : null;
+  }
+
+  #buildGemEventsFields() {
+    const key = SocketsConfigApp.#gemEventsVisibilityKey();
+    if (!key) return [];
+    const hidden = ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN ?? "hidden";
+    const readonly = ModuleSettings.GEM_EVENTS_PLAYER_READONLY ?? "readonly";
+    const stored = ModuleSettings.getGemEventsPlayerVisibility?.() ?? hidden;
+    const option = (value, labelKey, label, hintKey, hint) => ({
+      value,
+      label: Constants.localize(`SCSockets.GemEvents.Setting.${labelKey}`, label),
+      description: Constants.localize(`SCSockets.GemEvents.Setting.${hintKey}`, hint),
+      selected: stored === value
+    });
+    return [{
+      sectionTitle: Constants.localize("SCSockets.GemEvents.Setting.Section", "Gem events"),
+      key,
+      name: Constants.localize("SCSockets.GemEvents.Setting.Name", "Gem events for players"),
+      hint: Constants.localize(
+        "SCSockets.GemEvents.Setting.Hint",
+        "Whether players see the Events pane in a gem's +Details. Only the GM edits gem events."
+      ),
+      isSelect: true,
+      isDynamicDescription: true,
+      defaultValue: hidden,
+      choices: [
+        option(hidden, "Hidden", "Hidden from players", "HiddenHint", "Players don't see the Events pane. Default."),
+        option(readonly, "ReadOnly", "Read-only for players", "ReadOnlyHint",
+          "Players see the events and the choice they made, without editing.")
+      ]
+    }, ...this.#buildGemEventScriptFields()];
+  }
+
+  /** The script mode's setting key, once it is registered. */
+  static #gemEventScriptModeKey() {
+    const key = ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE;
+    return key && game.settings?.settings?.has?.(`${Constants.MODULE_ID}.${key}`) ? key : null;
+  }
+
+  /**
+   * Which macros of their own run in gem automations: only approved ones
+   * (default), all, or none. Only a GM sees it: the logic trusts the mode only
+   * when a GM wrote it last, and the settings menu is open to anyone with
+   * SETTINGS_MODIFY.
+   */
+  #buildGemEventScriptFields() {
+    const key = SocketsConfigApp.#gemEventScriptModeKey();
+    if (!key || game.user?.isGM !== true) return [];
+    const modes = ModuleSettings.GEM_EVENT_SCRIPT_MODES ?? ["approved", "all", "off"];
+    const fallback = ModuleSettings.DEFAULT_GEM_EVENT_SCRIPT_MODE ?? "approved";
+    const stored = ModuleSettings.getGemEventScriptMode?.() ?? fallback;
+    const texts = {
+      approved: ["Only macros a GM saved or approved", "A macro a GM wrote, saved or approved runs; any other text waits for a GM. Default."],
+      all: ["Always approve: every macro runs", "Any macro written in a gem automation runs, with no approval."],
+      off: ["None", "No macro of its own runs. Macros named by UUID, made by a GM, still run."]
+    };
+    return [{
+      key,
+      name: Constants.localize("SCSockets.GemEvents.Setting.ScriptName", "Macros of their own in gem automations"),
+      hint: Constants.localize("SCSockets.GemEvents.Setting.ScriptHint",
+        "A Run macro consequence can keep JavaScript of its own. It runs with full access to the game, so by default only a text a GM saved or approved runs."),
+      isSelect: true,
+      isDynamicDescription: true,
+      defaultValue: fallback,
+      choices: modes.map((value) => ({
+        value,
+        label: Constants.localize(`SCSockets.GemEvents.Setting.Script.${value}`, texts[value]?.[0] ?? value),
+        description: Constants.localize(`SCSockets.GemEvents.Setting.Script.${value}Hint`, texts[value]?.[1] ?? ""),
+        selected: stored === value
+      }))
+    }];
+  }
+
+  /** The script mode in the form, or null when the field is not there (not registered, or not a GM). */
+  #collectGemEventScriptMode(root = this.#root) {
+    const key = SocketsConfigApp.#gemEventScriptModeKey();
+    const select = key ? root?.querySelector?.(`[name="${key}"]`) : null;
+    if (!select) return null;
+    const modes = ModuleSettings.GEM_EVENT_SCRIPT_MODES ?? ["approved", "all", "off"];
+    const value = String(select.value ?? "");
+    return modes.includes(value) ? value : (ModuleSettings.DEFAULT_GEM_EVENT_SCRIPT_MODE ?? "approved");
+  }
+
+  /** The mode the logic runs with: the validated one (written last by a GM), not the raw setting. */
+  static #trustedScriptMode(key) {
+    return ModuleSettings.getGemEventScriptMode?.() ?? game.settings.get(Constants.MODULE_ID, key);
+  }
+
+  /** The value in the form, or null when the setting is not registered. */
+  #collectGemEventsVisibility(root = this.#root) {
+    const key = SocketsConfigApp.#gemEventsVisibilityKey();
+    if (!key) return null;
+    const hidden = ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN ?? "hidden";
+    const readonly = ModuleSettings.GEM_EVENTS_PLAYER_READONLY ?? "readonly";
+    const value = String(root?.querySelector?.(`[name="${key}"]`)?.value ?? "");
+    return value === readonly ? readonly : hidden;
+  }
+
+  /**
+   * Writes the setting and reads it back: a world setting the user may not
+   * change is not stored, and the window must then not report "Saved" (the
+   * error stops the save before the baselines move).
+   */
+  async #saveGemEventsVisibility(value, scriptMode, scriptModeSelect) {
+    const key = SocketsConfigApp.#gemEventsVisibilityKey();
+    if (!key || value === null) return;
+    await game.settings.set(Constants.MODULE_ID, key, value);
+    if (game.settings.get(Constants.MODULE_ID, key) !== value) {
+      const message = Constants.localize(
+        "SCSockets.GemEvents.Setting.NotSaved",
+        "“Gem events for players” was not saved. Only a GM can change it."
+      );
+      ui.notifications?.error?.(message);
+      throw new Error(message);
+    }
+    await this.#saveGemEventScriptMode(scriptMode, scriptModeSelect);
+  }
+
+  #scriptModeSaves = saveQueue();
+
+  /**
+   * Saves run one after another: a second Save sent while the first is still
+   * writing compares against what the first left, so the window never shows a
+   * mode the world does not have.
+   */
+  #saveGemEventScriptMode(value, select) {
+    return this.#scriptModeSaves(() => this.#writeGemEventScriptMode(value, select));
+  }
+
+  /**
+   * Writes the script mode when this window changed it, and reads it back.
+   * A select left as it was shown writes nothing, so saving other settings
+   * never brings back a mode another GM changed meanwhile.
+   */
+  async #writeGemEventScriptMode(value, select) {
+    const key = SocketsConfigApp.#gemEventScriptModeKey();
+    if (!key || value === null) return;
+    await saveSelectSetting({
+      // The select read with the value (the window may have closed since).
+      select,
+      value,
+      trusted: () => SocketsConfigApp.#trustedScriptMode(key),
+      // The setter makes this GM the last writer even when the raw value is the same (a value a
+      // non-GM wrote reads as "off" until a GM writes it again).
+      write: (mode) => (typeof ModuleSettings.setGemEventScriptMode === "function"
+        ? ModuleSettings.setGemEventScriptMode(mode)
+        : game.settings.set(Constants.MODULE_ID, key, mode)),
+      notSaved: () => {
+        const message = Constants.localize("SCSockets.GemEvents.Setting.ScriptNotSaved",
+          "“Macros of their own in gem automations” was not saved. Only a GM can change it.");
+        ui.notifications?.error?.(message);
+        return new Error(message);
+      }
+    });
   }
 
   #buildRuleFields() {
@@ -1499,6 +1664,7 @@ export class SocketsConfigApp extends BaseApplication {
    * marked as unsaved, and the next Save writes it.
    */
   #readSave() {
+    const scriptModeKey = SocketsConfigApp.#gemEventScriptModeKey();
     return {
       root: this.#root,
       written: Object.fromEntries(TAB_IDS.map((tabId) => [tabId, this.#snapshotTab(tabId)])),
@@ -1510,6 +1676,9 @@ export class SocketsConfigApp extends BaseApplication {
       limitFields: this.#readLimitFields(),
       behavior: this.#collectBehaviorValues(),
       maxSocketsText: this.#maxSocketsField()?.value ?? "",
+      gemEventsVisibility: this.#collectGemEventsVisibility(),
+      gemEventScriptMode: this.#collectGemEventScriptMode(),
+      scriptModeSelect: scriptModeKey ? this.#root?.querySelector?.(`[name="${scriptModeKey}"]`) ?? null : null
     };
   }
 
@@ -1519,7 +1688,7 @@ export class SocketsConfigApp extends BaseApplication {
    */
   async #writeSave({
     root, written, custom, selectedSubtypes, selectedTypes, limitEdits, limitFields,
-    behavior, maxSocketsText
+    behavior, maxSocketsText, gemEventsVisibility, gemEventScriptMode, scriptModeSelect
   }) {
     const shown = () => Boolean(root) && this.#root === root;
 
@@ -1545,6 +1714,7 @@ export class SocketsConfigApp extends BaseApplication {
     for (const [key, role] of Object.entries(behavior.permissions)) {
       await game.settings.set(Constants.MODULE_ID, key, role);
     }
+    await this.#saveGemEventsVisibility(gemEventsVisibility, gemEventScriptMode, scriptModeSelect);
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_MAX_SOCKETS, behavior.maxSockets);
     if (shown()) this.#showSavedMaxSockets(behavior.maxSockets, maxSocketsText);
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_DELETE_ON_REMOVE, behavior.deleteOnRemoval);
@@ -1689,7 +1859,7 @@ export class SocketsConfigApp extends BaseApplication {
         ]);
       }
       case TAB_PERMISSIONS:
-        return JSON.stringify(this.#collectBehaviorValues().permissions);
+        return JSON.stringify([this.#collectBehaviorValues().permissions, this.#collectGemEventsVisibility(), this.#collectGemEventScriptMode()]);
       case TAB_CHECKS: {
         const behavior = this.#collectBehaviorValues();
         return JSON.stringify([behavior.insertionCheck, behavior.removalCheck]);

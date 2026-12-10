@@ -2,6 +2,7 @@ import { HostOperationQueue } from "../support/HostOperationQueue.js";
 import { GemCriteria } from "../../domain/gems/GemCriteria.js";
 import { DebugTrace } from "../support/DebugTrace.js";
 import { GemBreakService } from "../../domain/gems/GemBreakService.js";
+import { GemEventSchema } from "../../domain/gems/events/GemEventSchema.js";
 
 export class InventoryService {
   static #ASCENDANT_ITEMS_MODULE_ID = "sc-ascendant-items";
@@ -145,6 +146,12 @@ export class InventoryService {
       return false;
     }
 
+    // A gem whose events were edited must not merge into copies of its source
+    // with other events (or none), and lose them. "" on both sides: no events.
+    if (itemStackData.gemEvents !== payloadStackData.gemEvents) {
+      return false;
+    }
+
     if (itemStackData.type !== payloadStackData.type) {
       return false;
     }
@@ -214,6 +221,7 @@ export class InventoryService {
 
     return {
       raw,
+      gemEvents: GemEventSchema.fingerprint(raw),
       type,
       name,
       img,

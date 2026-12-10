@@ -9,6 +9,7 @@ import { ModuleSettingsRegistrar } from "./core/settings/ModuleSettingsRegistrar
 import { LootActivitiesExtension } from "./domain/gems/LootActivitiesExtension.js";
 import { GemLootTypeExtension } from "./domain/gems/GemLootTypeExtension.js";
 import { ItemActivityBadges } from "./core/ui/ItemActivityBadges.js";
+import { GemPoolMarksUI } from "./core/ui/GemPoolMarksUI.js";
 import { SocketConsumptionService } from "./core/services/SocketConsumptionService.js";
 import { GemRecoveryService } from "./core/services/GemRecoveryService.js";
 import { SocketConsumptionTargetUI } from "./core/ui/SocketConsumptionTargetUI.js";
@@ -36,6 +37,15 @@ import { SocketUsesUI } from "./core/ui/SocketUsesUI.js";
 import { BrokenGemUI } from "./core/ui/BrokenGemUI.js";
 import { GemConcealmentService } from "./domain/gems/GemConcealmentService.js";
 import { HiddenSocketContentIntegration } from "./core/integration/HiddenSocketContentIntegration.js";
+import { GemEventPromptService } from "./core/services/GemEventPromptService.js";
+import { GemEventRestService } from "./core/services/GemEventRestService.js";
+import { GemEventIndex } from "./core/services/GemEventIndex.js";
+import { GemEventCoordinator } from "./core/services/GemEventCoordinator.js";
+import { GemEventHitPointSource } from "./core/services/GemEventHitPointSource.js";
+import { GemEventTemporaryService } from "./core/services/GemEventTemporaryService.js";
+import { GemActivityConsequence } from "./core/services/GemActivityConsequence.js";
+import { GemEventScriptTrust } from "./core/services/GemEventScriptTrust.js";
+import { GemEventsRenderSync } from "./core/ui/GemEventsRenderSync.js";
 
 const gemSheet = new GemSheetExtension();
 const itemSocketSheet = new ItemSocketExtension();
@@ -46,6 +56,14 @@ ScMoreActivitiesIntegration.register();
 SocketConsumptionService.register();
 GemRecoveryService.register();
 SocketUsesBridgeService.register();
+GemEventPromptService.register();
+GemEventIndex.register();
+GemEventCoordinator.register();
+GemEventRestService.register();
+GemEventHitPointSource.register();
+GemEventTemporaryService.register();
+GemActivityConsequence.register();
+GemEventScriptTrust.register();
 TidyIntegration.register({
   gemSheetExtension: gemSheet,
   itemSocketExtension: itemSocketSheet
@@ -75,9 +93,14 @@ Hooks.once("init", async function() {
     `modules/${Constants.MODULE_ID}/templates/integrations/sc-more-activities/socket-extraction-effect.hbs`,
     `modules/${Constants.MODULE_ID}/templates/integrations/sc-more-activities/socket-gem-reload-effect.hbs`,
     `modules/${Constants.MODULE_ID}/templates/integrations/sc-more-activities/socket-gem-repair-effect.hbs`,
+    `modules/${Constants.MODULE_ID}/templates/integrations/sc-more-activities/socket-gem-reset-effect.hbs`,
     `modules/${Constants.MODULE_ID}/templates/integrations/sc-more-activities/socket-recharge-effect.hbs`,
     `modules/${Constants.MODULE_ID}/templates/integrations/sc-more-activities/socket-pool-recharge-effect.hbs`,
-    `modules/${Constants.MODULE_ID}/templates/integrations/sc-more-activities/slot-picker.hbs`
+    `modules/${Constants.MODULE_ID}/templates/integrations/sc-more-activities/slot-picker.hbs`,
+    // Gem events (#67): the Events pane and its partials are used as partials by +Details.
+    `modules/${Constants.MODULE_ID}/templates/gem-events/events-pane.hbs`,
+    `modules/${Constants.MODULE_ID}/templates/gem-events/events-pane-automation.hbs`,
+    `modules/${Constants.MODULE_ID}/templates/gem-events/events-pane-consequence.hbs`
   ]);
 
   await settings.register();
@@ -93,6 +116,8 @@ Hooks.once("setup", () => {
   ActorGemBadges.activate();
   ActorGemFormulaUI.activate();
   ItemActivityBadges.activate();
+  // Gem events (#67): which of a gem's effects and activities only go to the item when chosen.
+  GemPoolMarksUI.activate();
   HiddenSocketContentIntegration.activate();
   SocketConsumptionTargetUI.activate();
   TransferFilterUI.activate();
@@ -101,6 +126,8 @@ Hooks.once("setup", () => {
   GemSocketDescriptionUI.activate();
   SocketDescriptionsUI.activate();
   ItemSheetSync.activate();
+  // Gem events (#67): an edit re-renders only the +Details part of the gem's open sheets.
+  GemEventsRenderSync.activate();
   DebugTrace.activate();
   // Idempotent retry for environments where the Item document class was not
   // published yet during init. Normal dnd5e initialization activates it above.

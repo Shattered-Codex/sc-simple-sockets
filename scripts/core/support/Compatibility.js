@@ -14,6 +14,19 @@ export class Compatibility {
     return updateData;
   }
 
+  /**
+   * The world's status effects as a list, `[{ id, ... }]`: Foundry v13 keeps
+   * `CONFIG.statusEffects` as an array, dnd5e 6 on v14 as an object keyed by id.
+   */
+  static statusEffects() {
+    const config = globalThis.CONFIG?.statusEffects;
+    if (Array.isArray(config)) return config;
+    if (!config || typeof config !== "object") return [];
+    return Object.entries(config).map(([id, status]) => (status && typeof status === "object" && typeof status.id !== "string"
+      ? { ...status, id }
+      : status));
+  }
+
   static getDnd5eItemSheetClass() {
     return globalThis.dnd5e?.applications?.item?.ItemSheet5e ?? null;
   }

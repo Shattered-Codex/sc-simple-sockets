@@ -3,6 +3,7 @@ import { Constants } from "../Constants.js";
 import { GemConcealmentService } from "../../domain/gems/GemConcealmentService.js";
 import { canUserSeeSlot } from "../helpers/socketSlotConfig.js";
 import { SocketContentVisibilityUI } from "./SocketContentVisibilityUI.js";
+import { findActivityHost, findEffectHost } from "./sheetEntryHosts.js";
 
 const LEGACY_ACTIVITY_BADGE_CLASS = "sc-sockets-activity-badge";
 const BADGE_HOST_CLASS = "sc-sockets-entry-name-with-badges";
@@ -66,7 +67,7 @@ export class ItemActivityBadges {
       const meta = activityMap.get(activity.id);
       if (!meta || meta.hidden) continue;
 
-      const host = this.#findActivityBadgeHost(root, activity.id);
+      const host = findActivityHost(root, activity.id);
       if (!host) continue;
 
       renderedHosts.add(host);
@@ -77,7 +78,7 @@ export class ItemActivityBadges {
       const meta = effectMap.get(effect.id);
       if (!meta || meta.hidden) continue;
 
-      const host = this.#findEffectBadgeHost(root, effect.id);
+      const host = findEffectHost(root, effect.id);
       if (!host) continue;
 
       renderedHosts.add(host);
@@ -113,69 +114,6 @@ export class ItemActivityBadges {
     if (html.jquery || typeof html.get === "function") return html[0] ?? html.get(0);
     if (html instanceof Element || html?.querySelector) return html;
     return null;
-  }
-
-  static #findActivityBadgeHost(root, activityId) {
-    if (!root || !activityId) return null;
-
-    const escapedId = this.#escapeSelectorValue(activityId);
-    if (!escapedId) return null;
-
-    const selectors = [
-      `.item.activity[data-activity-id="${escapedId}"] .item-name.activity-name .name.name-stacked`,
-      `.activity-row[data-activity-id="${escapedId}"] .item-name.activity-name .name.name-stacked`,
-      `[data-activity-id="${escapedId}"] .item-name.activity-name .name.name-stacked`,
-      `.activity.card[data-activity-id="${escapedId}"] button.name`,
-      `[data-activity-id="${escapedId}"] button.name`,
-      `.tidy-table-row.activity[data-activity-id="${escapedId}"] .tidy-table-cell.primary .item-name .cell-text`,
-      `[data-activity-id="${escapedId}"] .tidy-table-cell.primary .item-name .cell-text`,
-      `.activity.card[data-activity-id="${escapedId}"] .name`,
-      `[data-activity-id="${escapedId}"] .item-name .cell-text`,
-      `[data-activity-id="${escapedId}"] .cell-text`
-    ];
-
-    return this.#findFirst(root, selectors);
-  }
-
-  static #findEffectBadgeHost(root, effectId) {
-    if (!root || !effectId) return null;
-
-    const escapedId = this.#escapeSelectorValue(effectId);
-    if (!escapedId) return null;
-
-    const selectors = [
-      `.item.effect[data-effect-id="${escapedId}"] .item-name.effect-name .name.name-stacked`,
-      `.activity-row[data-effect-id="${escapedId}"] .item-name.effect-name .name.name-stacked`,
-      `[data-effect-id="${escapedId}"] .item-name.effect-name .name.name-stacked`,
-      `.item.effect[data-effect-id="${escapedId}"] .item-name.effect-name span.truncate`,
-      `[data-effect-id="${escapedId}"] .item-name.effect-name span.truncate`,
-      `.item.effect[data-effect-id="${escapedId}"] .item-name.effect-name .truncate`,
-      `[data-effect-id="${escapedId}"] .item-name.effect-name .truncate`,
-      `.item.effect[data-effect-id="${escapedId}"] .item-name.effect-name`,
-      `[data-effect-id="${escapedId}"] .item-name.effect-name`,
-      `[data-effect-id="${escapedId}"] .tidy-table-cell.primary .item-name .cell-text`,
-      `[data-effect-id="${escapedId}"] .item-name .cell-text`,
-      `[data-effect-id="${escapedId}"] .cell-text`,
-      `[data-effect-id="${escapedId}"] .cell-name`
-    ];
-
-    return this.#findFirst(root, selectors);
-  }
-
-  static #findFirst(root, selectors) {
-    for (const selector of selectors) {
-      const node = root.querySelector(selector);
-      if (node instanceof HTMLElement) return node;
-    }
-
-    return null;
-  }
-
-  static #escapeSelectorValue(value) {
-    const text = String(value ?? "").trim();
-    if (!text) return "";
-    if (globalThis.CSS?.escape) return globalThis.CSS.escape(text);
-    return text.replace(/["\\]/g, "\\$&");
   }
 
   static #buildActivityMap(item) {

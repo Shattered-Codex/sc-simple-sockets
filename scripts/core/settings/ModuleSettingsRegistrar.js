@@ -34,6 +34,8 @@ export class ModuleSettingsRegistrar {
     this.#registerMaxSockets();
     this.#registerDeleteOnRemoval();
     this.#registerConcealUnidentifiedGems();
+    this.#registerGemEventsPlayerVisibility();
+    this.#registerGemEventScriptSettings();
     this.#registerGemRemovalCheckSettings();
     this.#registerGemRollLayoutSetting();
     this.#registerGemFormulaLayoutSettings();
@@ -243,6 +245,44 @@ export class ModuleSettingsRegistrar {
         GemConcealmentService.refreshPreparedContent();
         ModuleSettings.refreshOpenSheets({ item: true, actor: true });
       }
+    });
+  }
+
+  /** Players do not see gem events by default, so existing worlds keep today's sheets. */
+  #registerGemEventsPlayerVisibility() {
+    game.settings.register(Constants.MODULE_ID, ModuleSettings.SETTING_GEM_EVENTS_PLAYER_VISIBILITY, {
+      scope: "world",
+      config: false,
+      type: String,
+      choices: {
+        [ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN]: ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN,
+        [ModuleSettings.GEM_EVENTS_PLAYER_READONLY]: ModuleSettings.GEM_EVENTS_PLAYER_READONLY
+      },
+      default: ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN,
+      onChange: () => ModuleSettings.refreshOpenSheets({ item: true, actor: false })
+    });
+  }
+
+  /**
+   * A gem automation's own macro runs only as a GM approved its exact text,
+   * by default: a world that writes none sees no change. The approvals are
+   * a world list only the GM writes (GemEventScriptTrust).
+   */
+  #registerGemEventScriptSettings() {
+    game.settings.register(Constants.MODULE_ID, ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE, {
+      scope: "world",
+      config: false,
+      type: String,
+      choices: Object.fromEntries(ModuleSettings.GEM_EVENT_SCRIPT_MODES.map((mode) => [mode, mode])),
+      default: ModuleSettings.DEFAULT_GEM_EVENT_SCRIPT_MODE,
+      onChange: () => ModuleSettings.refreshOpenSheets({ item: true, actor: false })
+    });
+    game.settings.register(Constants.MODULE_ID, ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS, {
+      scope: "world",
+      config: false,
+      type: Array,
+      default: [],
+      onChange: () => ModuleSettings.refreshOpenSheets({ item: true, actor: false })
     });
   }
 

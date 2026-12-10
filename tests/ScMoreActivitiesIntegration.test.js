@@ -365,7 +365,7 @@ describe("ScMoreActivitiesIntegration", () => {
         operation: "extract-gem",
         requestUserId: "player-1",
         slotIndex: 0
-      });
+      }, { user: game.users.get("player-1") });
 
       assert.equal(result.ok, true);
       assert.equal(result.changed, true);
@@ -762,7 +762,7 @@ describe("ScMoreActivitiesIntegration", () => {
         operation: "reload-gem",
         requestUserId: "player-1",
         slotIndex: 0
-      });
+      }, { user: game.users.get("player-1") });
 
       assert.equal(result.ok, true);
       assert.equal(result.changed, true);
@@ -1090,7 +1090,7 @@ describe("ScMoreActivitiesIntegration", () => {
       operation: "reload-gem",
       requestUserId: "player-1",
       slotIndex: 0
-    });
+    }, { user: game.users.get("player-1") });
 
     assert.deepEqual(result, {
       ok: false,
@@ -1162,7 +1162,7 @@ describe("ScMoreActivitiesIntegration", () => {
         operation: "reload-gem",
         requestUserId: "player-1",
         slotIndex: 0
-      });
+      }, { user: game.users.get("player-1") });
 
       assert.equal(result.ok, false);
       assert.equal(result.changed, false);
@@ -1913,5 +1913,262 @@ describe("ScMoreActivitiesIntegration", () => {
       ScMoreActivitiesIntegration.rechargePool = originalRechargePool;
       foundry.applications.api.DialogV2.prompt = originalPrompt;
     }
+  });
+
+  describe("gem events on a GM-mediated reload", () => {
+    // A grant of one of two passive wards: the pick is the question of these tests.
+    const GRANT = {
+      id: "grant", type: "grant", question: "Ward", count: 1, mode: "player", permanence: "untilExtracted",
+      options: [{ id: "a", ref: { type: "effect", id: "fire" } }, { id: "b", ref: { type: "effect", id: "frost" } }]
+    };
+
+    /**
+     * The requester (player-1) reloads a gem from their own actor into an
+     * item of another actor, whose owner is `owner`. The requester may use
+     * the target item (item permission) without owning its actor.
+     */
+    async function setup({ owner = "player-1", condition = null, extra = [] } = {}) {
+      const hostActor = createTestActor({
+        id: "actor-1",
+        items: [{
+          id: "host-1",
+          uuid: "Actor.actor-1.Item.host-1",
+          name: "Socketed Sword",
+          type: "weapon",
+          system: { activities: {} },
+          flags: { [Constants.MODULE_ID]: { sockets: [{}] } }
+        }]
+      });
+      const requesterActor = createTestActor({
+        id: "actor-2",
+        items: [{
+          id: "loader",
+          uuid: "Actor.actor-2.Item.loader",
+          name: "Gem Loader",
+          type: "loot",
+          system: { activities: {} }
+        }, {
+          ...createGemItemSource({ id: "gem-ruby", uuid: "Actor.actor-2.Item.gem-ruby", name: "Ruby" }),
+          effects: [{ _id: "fire", name: "Ward of Fire" }, { _id: "frost", name: "Ward of Frost" }],
+          flags: { [Constants.MODULE_ID]: { [Constants.FLAG_GEM_EVENTS]: {
+            version: 2,
+            automations: [{ id: "on-insert", event: "inserted", condition, consequences: [GRANT, ...extra] }]
+          } } }
+        }]
+      });
+      const hostItem = hostActor.items.get("host-1");
+      const rubyGem = requesterActor.items.get("gem-ruby");
+      // The pool is read from the gem's source, as on a Foundry document.
+      Object.defineProperty(rubyGem, "_source", {
+        configurable: true,
+        get: () => ({ ...rubyGem.toObject(), effects: rubyGem.effects.contents.map((effect) => effect.toObject()) })
+      });
+      const activity = createReloadActivity({
+        actor: requesterActor,
+        item: requesterActor.items.get("loader"),
+        uuid: "Actor.actor-2.Item.loader.Activity.reload-1"
+      });
+      allowOwner(hostActor, owner);
+      allowOwner(hostItem, "player-1");
+      allowOwner(requesterActor, "player-1");
+      globalThis.fromUuid = async (uuid) => ({ [activity.uuid]: activity, [hostItem.uuid]: hostItem, [rubyGem.uuid]: rubyGem })[uuid] ?? null;
+
+      // Users the choice can be routed to: the GM running the query, the requester, the owner.
+      const users = [
+        game.user,
+        { id: "player-1", name: "Requester", isGM: false, active: true, hasRole: () => false },
+        { id: "player-2", name: "Owner", isGM: false, active: true, hasRole: () => false }
+      ];
+      game.users = Object.assign(users, {
+        get: (id) => users.find((user) => user.id === id) ?? null,
+        activeGM: game.user
+      });
+
+      const { ScMoreActivitiesIntegration } = await import(
+        "../scripts/core/integrations/sc-more-activities/ScMoreActivitiesIntegration.js"
+      );
+      const { SocketService } = await import("../scripts/core/services/SocketService.js");
+      const request = (extra = {}) => ({
+        activityUuid: activity.uuid,
+        gemUuid: rubyGem.uuid,
+        itemUuid: hostItem.uuid,
+        operation: "reload-gem",
+        requestUserId: "player-1",
+        slotIndex: 0,
+        ...extra
+      });
+      return { ScMoreActivitiesIntegration, SocketService, request, users, hostItem, rubyGem };
+    }
+
+    async function withMutation(SocketService, run) {
+      const original = SocketService.mutateSockets;
+      const calls = [];
+      SocketService.mutateSockets = async (...args) => {
+        calls.push(args);
+        return { success: true, changed: true, reason: "gem-added" };
+      };
+      try {
+        return { result: await run(), calls };
+      } finally {
+        SocketService.mutateSockets = original;
+      }
+    }
+
+    test("the payload's user is not trusted: only the query sender counts", async () => {
+      const { ScMoreActivitiesIntegration, request } = await setup();
+      const result = await ScMoreActivitiesIntegration.handleQuery(request(), { user: game.users.get("player-2") });
+      assert.equal(result.ok, false);
+      assert.equal(result.reason, "invalid-request-user");
+    });
+
+    test("on Foundry v13, which names no sender, an answer in advance is ignored and the owner is asked", async () => {
+      const { ScMoreActivitiesIntegration, SocketService, request } = await setup({ owner: "player-2" });
+      const queries = [];
+      game.users.get("player-2").query = async (name, payload) => {
+        queries.push(name);
+        return { requestId: payload.requestId, keys: ["a"], answeredBy: "player-2" };
+      };
+      ui.notifications = { info() {}, warn() {} };
+      const { result, calls } = await withMutation(SocketService, () => ScMoreActivitiesIntegration.handleQuery(
+        request({ gemEventChoices: { inserted: ["b"] } }),
+        { timeout: 1000 }
+      ));
+      assert.deepEqual(queries, [Constants.QUERY_GEM_EVENT_CHOICE]);
+      assert.equal(result.ok, true);
+      assert.equal(calls.length, 1);
+    });
+
+    test("an answer in advance from a sender who does not own the host is refused", async () => {
+      const { ScMoreActivitiesIntegration, SocketService, request } = await setup({ owner: "player-2" });
+      const { result, calls } = await withMutation(SocketService, () => ScMoreActivitiesIntegration.handleQuery(
+        request({ gemEventChoices: { inserted: ["b"] } }),
+        { user: game.users.get("player-1") }
+      ));
+      assert.equal(result.ok, false);
+      assert.equal(result.reason, "gem-event-choice-not-allowed");
+      assert.equal(calls.length, 0);
+    });
+
+    test("the owner's own answer, sent with the request, is accepted", async () => {
+      const { ScMoreActivitiesIntegration, SocketService, request } = await setup({ owner: "player-1" });
+      const { result, calls } = await withMutation(SocketService, () => ScMoreActivitiesIntegration.handleQuery(
+        request({ gemEventChoices: { inserted: ["b"] } }),
+        { user: game.users.get("player-1") }
+      ));
+      assert.equal(result.ok, true);
+      assert.equal(calls.length, 1);
+    });
+
+    test("an edit to the gem's events while the owner chooses discards the plan in the queue", async () => {
+      const { ScMoreActivitiesIntegration, SocketService, request, hostItem, rubyGem } = await setup({ owner: "player-2" });
+      game.users.get("player-2").query = async (_name, payload) => {
+        rubyGem.flags[Constants.MODULE_ID][Constants.FLAG_GEM_EVENTS].automations[0].enabled = false;
+        return { requestId: payload.requestId, keys: ["a"], answeredBy: "player-2" };
+      };
+      ui.notifications = { info() {}, warn() {} };
+      const { calls } = await withMutation(SocketService, () => ScMoreActivitiesIntegration.handleQuery(
+        request(),
+        { user: game.users.get("player-1") }
+      ));
+      assert.equal(calls.length, 1);
+
+      // The queued operation, run against the host as it is now.
+      const result = await calls[0][1](hostItem);
+      assert.equal(result.reason, "gem-event-changed");
+      assert.equal(hostItem.flags[Constants.MODULE_ID].sockets[0].gem ?? null, null);
+      assert.equal(rubyGem.system.quantity, 1);
+    });
+
+    test("a gem that gains events after it was planned without them is not inserted by the queue", async () => {
+      const { ScMoreActivitiesIntegration, SocketService, request, hostItem, rubyGem } = await setup();
+      const events = rubyGem.flags[Constants.MODULE_ID][Constants.FLAG_GEM_EVENTS];
+      delete rubyGem.flags[Constants.MODULE_ID][Constants.FLAG_GEM_EVENTS];
+      ui.notifications = { info() {}, warn() {} };
+      const { calls } = await withMutation(SocketService, () => ScMoreActivitiesIntegration.handleQuery(
+        request(),
+        { user: game.users.get("player-1") }
+      ));
+      assert.equal(calls.length, 1);
+
+      // The GM adds the events while the reload waits in the host's queue.
+      rubyGem.flags[Constants.MODULE_ID][Constants.FLAG_GEM_EVENTS] = events;
+      const result = await calls[0][1](hostItem);
+      assert.equal(result.reason, "gem-event-changed");
+      assert.equal(hostItem.flags[Constants.MODULE_ID].sockets[0].gem ?? null, null);
+      assert.equal(rubyGem.system.quantity, 1);
+    });
+
+    // CR-6 §16.4: the Inserted automations that fire are planned; the queue refuses when they changed.
+    test("planned with the host unequipped, equipped by the time the queue runs: refused, nothing consumed", async () => {
+      const { ScMoreActivitiesIntegration, SocketService, request, hostItem, rubyGem } = await setup({ condition: { type: "hostEquipped" } });
+      hostItem.system.equipped = false;
+      ui.notifications = { info() {}, warn() {} };
+      const { calls } = await withMutation(SocketService, () => ScMoreActivitiesIntegration.handleQuery(
+        request(),
+        { user: game.users.get("player-1") }
+      ));
+      assert.equal(calls.length, 1);
+      hostItem.system.equipped = true;
+      const result = await calls[0][1](hostItem);
+      assert.equal(result.reason, "gem-event-changed");
+      assert.equal(hostItem.flags[Constants.MODULE_ID].sockets[0].gem ?? null, null);
+      assert.equal(rubyGem.system.quantity, 1);
+    });
+
+    test("planned equipped, unequipped while the owner chooses: refused, nothing consumed", async () => {
+      const { ScMoreActivitiesIntegration, SocketService, request, hostItem, rubyGem } = await setup({ owner: "player-2", condition: { type: "hostEquipped" } });
+      hostItem.system.equipped = true;
+      game.users.get("player-2").query = async (_name, payload) => {
+        hostItem.system.equipped = false;
+        return { requestId: payload.requestId, keys: ["a"], answeredBy: "player-2" };
+      };
+      ui.notifications = { info() {}, warn() {} };
+      const { calls } = await withMutation(SocketService, () => ScMoreActivitiesIntegration.handleQuery(
+        request(),
+        { user: game.users.get("player-1") }
+      ));
+      assert.equal(calls.length, 1);
+      const result = await calls[0][1](hostItem);
+      assert.equal(result.reason, "gem-event-changed");
+      assert.equal(rubyGem.system.quantity, 1);
+    });
+
+    test("without a change the reload inserts, then runs exactly the Inserted automations it fired", async () => {
+      const message = { id: "m", type: "message", value: "{gem} wakes.", visibility: "everyone" };
+      const { ScMoreActivitiesIntegration, SocketService, request, hostItem } = await setup({ condition: { type: "hostEquipped" }, extra: [message] });
+      hostItem.system.equipped = true;
+      ui.notifications = { info() {}, warn() {} };
+      const chat = [];
+      globalThis.ChatMessage = { create: async (data) => chat.push(data), getSpeaker: () => ({}), getWhisperRecipients: () => [] };
+      const original = SocketService.mutateSockets;
+      // The real queued operation, run at once.
+      SocketService.mutateSockets = async (item, operation) => operation(item);
+      try {
+        const result = await ScMoreActivitiesIntegration.handleQuery(request({ gemEventChoices: { inserted: ["b"] } }), { user: game.users.get("player-1") });
+        assert.equal(result.ok, true);
+      } finally {
+        SocketService.mutateSockets = original;
+        delete globalThis.ChatMessage;
+      }
+      assert.ok(hostItem.flags[Constants.MODULE_ID].sockets[0]._gemInstanceId);
+      assert.deepEqual(chat.map((entry) => entry.content), ["Ruby wakes."]);
+    });
+
+    test("without an answer from its owner, the GM asks the real owner", async () => {
+      const { ScMoreActivitiesIntegration, SocketService, request } = await setup({ owner: "player-2" });
+      const queries = [];
+      game.users.get("player-2").query = async (name, payload) => {
+        queries.push(name);
+        return { requestId: payload.requestId, keys: ["a"], answeredBy: "player-2" };
+      };
+      ui.notifications = { info() {}, warn() {} };
+      const { result, calls } = await withMutation(SocketService, () => ScMoreActivitiesIntegration.handleQuery(
+        request(),
+        { user: game.users.get("player-1") }
+      ));
+      assert.deepEqual(queries, [Constants.QUERY_GEM_EVENT_CHOICE]);
+      assert.equal(result.ok, true);
+      assert.equal(calls.length, 1);
+    });
   });
 });

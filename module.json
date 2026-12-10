@@ -61,6 +61,9 @@
         },
         {
             "src": "css/settings-config.css"
+        },
+        {
+            "src": "css/gem-events.css"
         }
     ],
     "url": "https://github.com/Shattered-Codex/sc-simple-sockets",

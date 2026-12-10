@@ -1,0 +1,1778 @@
+:is(.sc-sockets-gem-choice-dialog, .sc-sockets-gem-event-step-dialog, .sc-sockets-gem-macro-editor) {
+  --sc-sockets-gc-danger: #e2675c;
+  --sc-sockets-gc-accent: #1fa971;
+  --sc-sockets-gc-accent-soft: #1fa97122;
+  --sc-sockets-gc-accent-dim: #14573e;
+  --sc-sockets-gc-bg: #15181a;
+  --sc-sockets-gc-bg-1: #1b1f22;
+  --sc-sockets-gc-bg-2: #232830;
+  --sc-sockets-gc-bg-hover: #2f3741;
+  --sc-sockets-gc-border: #2e353d;
+  --sc-sockets-gc-border-soft: #232a32;
+  --sc-sockets-gc-border-strong: #4a5560;
+  --sc-sockets-gc-text: #e6e8ea;
+  --sc-sockets-gc-text-dim: #9aa3ad;
+  --sc-sockets-gc-text-mute: #6b7480;
+  --sc-sockets-gc-text-on-acc: #06231a;
+  --sc-sockets-gc-warn: #d09b3c;
+  --sc-sockets-gc-success: #4ab87a;
+  --sc-sockets-gc-success-soft: #4ab87a22;
+  --sc-sockets-gc-info: #4a8cd1;
+  --sc-sockets-gc-code-bg: #101315;
+  --sc-sockets-gc-font-display: "Cinzel", "Modesto Condensed", "Trajan Pro", serif;
+  --sc-sockets-gc-font-body: "Inter", "Signika", "Segoe UI", system-ui, sans-serif;
+  /* These windows are dark in either Foundry theme: native controls and scrollbars follow. */
+  color-scheme: dark;
+}
+
+/* =========================================================================
+   Gem automations pane (+Details › Events) — templates/gem-events/events-pane*.hbs
+   Layout after SC Resources' automations: cards of event → consequences.
+   Every color comes from the --sc-sockets-ev-* variables below, which point
+   at the host sheet's own variables (Foundry/dnd5e, or Tidy inside Tidy), so
+   light and dark themes carry over. Literals are only the last fallback.
+   ========================================================================= */
+
+.sc-sockets-gem-events {
+  --sc-sockets-ev-text: var(--color-text-primary, #e8e3d6);
+  --sc-sockets-ev-dim: var(--color-text-secondary, #b3ab99);
+  --sc-sockets-ev-mute: var(--color-text-subtle, #958d7c);
+  --sc-sockets-ev-border: var(--color-border, #4d4940);
+  --sc-sockets-ev-border-soft: color-mix(in srgb, var(--sc-sockets-ev-border) 65%, transparent);
+  --sc-sockets-ev-surface: color-mix(in srgb, var(--sc-sockets-ev-text) 4%, transparent);
+  --sc-sockets-ev-surface-2: color-mix(in srgb, var(--sc-sockets-ev-text) 8%, transparent);
+  --sc-sockets-ev-accent: var(--dnd5e-color-gold, #c9a24f);
+  --sc-sockets-ev-accent-soft: color-mix(in srgb, var(--sc-sockets-ev-accent) 16%, transparent);
+  --sc-sockets-ev-out: var(--color-level-info, #7fb3e6);
+  --sc-sockets-ev-danger: var(--color-level-error, #e2675c);
+  --sc-sockets-ev-danger-soft: color-mix(in srgb, var(--sc-sockets-ev-danger) 12%, transparent);
+  --sc-sockets-ev-warn: var(--color-level-warning, #d9a23c);
+  --sc-sockets-ev-ok: var(--color-level-success, #4ab87a);
+  /* Event tones: rest, harm (damage, 0 HP), heal. */
+  --sc-sockets-ev-rest: #b79cf0;
+  --sc-sockets-ev-harm: var(--sc-sockets-ev-danger);
+  --sc-sockets-ev-heal: #7fc47a;
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  color: var(--sc-sockets-ev-text);
+  font-size: var(--font-size-13, 0.8125rem);
+}
+
+.tidy-tab-contents .sc-sockets-gem-events {
+  --sc-sockets-ev-text: var(--t5e-color-text-default, #2f2b25);
+  --sc-sockets-ev-dim: var(--t5e-color-text-lighter, #585146);
+  --sc-sockets-ev-mute: var(--t5e-color-text-lightest, #6b6356);
+  --sc-sockets-ev-accent: var(--t5e-color-gold, #8a5f10);
+  --sc-sockets-ev-rest: #5f45a8;
+  --sc-sockets-ev-harm: #a8352a;
+  --sc-sockets-ev-heal: #2b6f2e;
+}
+
+.sc-sockets-gem-events [hidden] { display: none !important; }
+
+/* --- Banners, header, empty state ---------------------------------------- */
+
+.sc-sockets-gem-events__banner {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--sc-sockets-ev-border);
+  border-radius: 6px;
+  font-size: var(--font-size-12, 0.75rem);
+}
+
+.sc-sockets-gem-events__banner > i { margin-top: 0.125rem; }
+.sc-sockets-gem-events__banner.is-error { border-color: var(--sc-sockets-ev-danger); background: var(--sc-sockets-ev-danger-soft); }
+.sc-sockets-gem-events__banner.is-error > i { color: var(--sc-sockets-ev-danger); }
+.sc-sockets-gem-events__banner.is-locked > i { color: var(--sc-sockets-ev-mute); }
+.sc-sockets-gem-events__banner.is-permanent {
+  border-color: color-mix(in srgb, var(--sc-sockets-ev-accent) 55%, transparent);
+  background: var(--sc-sockets-ev-accent-soft);
+}
+.sc-sockets-gem-events__banner.is-permanent > i { color: var(--sc-sockets-ev-accent); }
+
+.sc-sockets-gem-events__head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.sc-sockets-gem-events__head-title {
+  margin: 0;
+  border: 0;
+  color: var(--sc-sockets-ev-accent);
+  font-size: var(--font-size-12, 0.75rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sc-sockets-gem-events__head > .sc-sockets-gem-events__button { margin-inline-start: auto; }
+
+.sc-sockets-gem-events__info {
+  color: var(--sc-sockets-ev-mute);
+  cursor: help;
+}
+
+.sc-sockets-gem-events__info:is(:hover, :focus-visible) { color: var(--sc-sockets-ev-accent); }
+
+/* The header's help for the keyboard: shown while the icon has keyboard focus, gone with it. */
+.sc-sockets-gem-events__help { position: relative; display: inline-flex; }
+
+.sc-sockets-gem-events__help-note {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  left: 0;
+  z-index: 20;
+  display: none;
+  width: max-content;
+  max-width: 18rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--sc-sockets-ev-border);
+  border-radius: 4px;
+  background: var(--dnd5e-background-card, var(--background, #1f1e1b));
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  color: var(--sc-sockets-ev-text);
+  font-size: var(--font-size-12, 0.75rem);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.4;
+  text-transform: none;
+}
+
+.sc-sockets-gem-events__info:focus-visible + .sc-sockets-gem-events__help-note { display: block; }
+
+/* A help icon at the end of a row opens its note toward the row, not past the card's edge. */
+.sc-sockets-gem-events__help.is-end > .sc-sockets-gem-events__help-note { right: 0; left: auto; }
+.sc-sockets-gem-events__control > .sc-sockets-gem-events__help { flex: 0 0 auto; }
+
+.sc-sockets-gem-events__empty {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px dashed var(--sc-sockets-ev-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-ev-surface);
+  color: var(--sc-sockets-ev-dim);
+  font-size: var(--font-size-12, 0.75rem);
+  text-align: center;
+}
+
+/* --- Buttons --------------------------------------------------------------- */
+
+/* Buttons that hold text of their own (a card's summary, a pill, a menu entry, a link) read as
+   text: the sheet's button style (uppercase, centered) is for its own action buttons. */
+.sc-sockets-gem-events :is(.sc-sockets-gem-events__summary, .sc-sockets-gem-events__pill-open,
+  .sc-sockets-gem-events__menu-item, .sc-sockets-gem-events__link) {
+  justify-content: flex-start;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.sc-sockets-gem-events .sc-sockets-gem-events__button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.375rem;
+  width: auto;
+  height: 1.75rem;
+  margin: 0;
+  padding: 0 0.625rem;
+  font-size: var(--font-size-12, 0.75rem);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sc-sockets-gem-events .sc-sockets-gem-events__icon-button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: var(--sc-sockets-ev-dim);
+  font-size: var(--font-size-12, 0.75rem);
+  line-height: 1;
+}
+
+.sc-sockets-gem-events .sc-sockets-gem-events__icon-button:is(:hover, :focus-visible) {
+  background: var(--sc-sockets-ev-surface-2);
+  color: var(--sc-sockets-ev-text);
+}
+
+.sc-sockets-gem-events .sc-sockets-gem-events__link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.3125rem;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.125rem 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--sc-sockets-ev-accent);
+  font-size: var(--font-size-12, 0.75rem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.sc-sockets-gem-events .sc-sockets-gem-events__link:is(:hover, :focus-visible) { text-decoration: underline; }
+.sc-sockets-gem-events .sc-sockets-gem-events__link:disabled { color: var(--sc-sockets-ev-mute); text-decoration: none; cursor: not-allowed; }
+
+/* --- Chips ----------------------------------------------------------------- */
+
+.sc-sockets-gem-events__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-sockets-gem-events__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.125rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--sc-sockets-ev-border-soft);
+  border-radius: 3px;
+  background: var(--sc-sockets-ev-surface-2);
+  color: var(--sc-sockets-ev-dim);
+  font-size: var(--font-size-11, 0.6875rem);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.sc-sockets-gem-events__chip img { width: 0.875rem; height: 0.875rem; border: 0; border-radius: 2px; object-fit: cover; }
+.sc-sockets-gem-events__chip.is-accent { border-color: color-mix(in srgb, var(--sc-sockets-ev-accent) 55%, transparent); background: var(--sc-sockets-ev-accent-soft); color: var(--sc-sockets-ev-text); }
+.sc-sockets-gem-events__chip.is-temp { border-style: dashed; border-color: var(--sc-sockets-ev-accent); background: var(--sc-sockets-ev-accent-soft); color: var(--sc-sockets-ev-text); }
+.sc-sockets-gem-events__chip.is-warn { border-color: color-mix(in srgb, var(--sc-sockets-ev-warn) 60%, transparent); color: var(--sc-sockets-ev-warn); }
+.sc-sockets-gem-events__chip.is-ok { border-color: color-mix(in srgb, var(--sc-sockets-ev-ok) 60%, transparent); color: var(--sc-sockets-ev-ok); }
+.sc-sockets-gem-events__chip.is-muted { font-style: italic; }
+
+/* --- Active here (read-only) ---------------------------------------------- */
+
+.sc-sockets-gem-events__active {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+
+.sc-sockets-gem-events__group-title {
+  margin: 0;
+  border: 0;
+  color: var(--sc-sockets-ev-mute);
+  font-size: var(--font-size-10, 0.65625rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* --- Automation cards ------------------------------------------------------ */
+
+.sc-sockets-gem-events__automations,
+.sc-sockets-gem-events__consequences {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-sockets-gem-events__consequences { gap: 0.375rem; }
+
+.sc-sockets-gem-events__automation {
+  --sc-sockets-ev-tone: var(--sc-sockets-ev-accent);
+  border: 1px solid var(--sc-sockets-ev-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-ev-surface);
+}
+
+.sc-sockets-gem-events__automation.is-out { --sc-sockets-ev-tone: var(--sc-sockets-ev-out); }
+.sc-sockets-gem-events__automation.is-rest { --sc-sockets-ev-tone: var(--sc-sockets-ev-rest); }
+.sc-sockets-gem-events__automation.is-harm { --sc-sockets-ev-tone: var(--sc-sockets-ev-harm); }
+.sc-sockets-gem-events__automation.is-heal { --sc-sockets-ev-tone: var(--sc-sockets-ev-heal); }
+.sc-sockets-gem-events__automation.is-new { --sc-sockets-ev-tone: var(--sc-sockets-ev-mute); }
+.sc-sockets-gem-events__automation.is-open { border-color: var(--sc-sockets-ev-accent); }
+.sc-sockets-gem-events__automation.has-error { border-color: var(--sc-sockets-ev-danger); }
+.sc-sockets-gem-events__automation.is-off .sc-sockets-gem-events__summary { opacity: 0.55; }
+.sc-sockets-gem-events__automation.is-dragging,
+.sc-sockets-gem-events__consequence.is-dragging { opacity: 0.5; }
+.sc-sockets-gem-events__automation.is-drop-target,
+.sc-sockets-gem-events__consequence.is-drop-target { box-shadow: 0 -2px 0 var(--sc-sockets-ev-accent); }
+
+.sc-sockets-gem-events__automation-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.5rem;
+}
+
+.sc-sockets-gem-events .sc-sockets-gem-events__summary {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.sc-sockets-gem-events button.sc-sockets-gem-events__summary { cursor: pointer; }
+
+.sc-sockets-gem-events__badge {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2.75rem;
+  height: 2rem;
+  border: 1px solid var(--sc-sockets-ev-tone);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sc-sockets-ev-tone) 12%, transparent);
+  color: var(--sc-sockets-ev-tone);
+  font-size: 1rem;
+}
+
+.sc-sockets-gem-events__summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.sc-sockets-gem-events__automation-title {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-sockets-gem-events__grip {
+  flex: 0 0 auto;
+  color: var(--sc-sockets-ev-mute);
+  cursor: grab;
+}
+
+.sc-sockets-gem-events__grip:focus-visible { outline: 2px solid var(--sc-sockets-ev-accent); outline-offset: 1px; }
+
+.sc-sockets-gem-events__automation-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.625rem 0.625rem 0.75rem;
+  border-top: 1px solid var(--sc-sockets-ev-border-soft);
+}
+
+.sc-sockets-gem-events__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.sc-sockets-gem-events__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.sc-sockets-gem-events__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  color: var(--sc-sockets-ev-dim);
+  font-size: var(--font-size-11, 0.6875rem);
+}
+
+.sc-sockets-gem-events__condition {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--sc-sockets-ev-dim);
+}
+
+.sc-sockets-gem-events__condition select { flex: 1 1 auto; }
+
+.sc-sockets-gem-events__problem {
+  display: flex;
+  gap: 0.375rem;
+  align-items: baseline;
+  margin: 0;
+  color: var(--sc-sockets-ev-dim);
+  font-size: var(--font-size-12, 0.75rem);
+}
+
+.sc-sockets-gem-events__problem > i { color: var(--sc-sockets-ev-warn); }
+.sc-sockets-gem-events__problem.is-error > i { color: var(--sc-sockets-ev-danger); }
+
+.sc-sockets-gem-events__empty-line {
+  margin: 0;
+  color: var(--sc-sockets-ev-dim);
+  font-size: var(--font-size-12, 0.75rem);
+  font-style: italic;
+}
+
+
+/* --- Consequence rows ------------------------------------------------------ */
+
+.sc-sockets-gem-events__consequence {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  padding: 0.3125rem 0.375rem;
+  border: 1px solid var(--sc-sockets-ev-border-soft);
+  border-radius: 4px;
+  background: var(--sc-sockets-ev-surface-2);
+}
+
+.sc-sockets-gem-events__consequence.has-error { border-color: var(--sc-sockets-ev-danger); }
+.sc-sockets-gem-events__consequence.has-warning { border-color: color-mix(in srgb, var(--sc-sockets-ev-warn) 60%, transparent); }
+
+.sc-sockets-gem-events__consequence.is-read-only {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0.625rem;
+}
+
+.sc-sockets-gem-events__consequences.is-read-only { padding-bottom: 0.625rem; }
+
+.sc-sockets-gem-events__consequence-main {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+}
+
+.sc-sockets-gem-events__number {
+  flex: 0 0 0.875rem;
+  color: var(--sc-sockets-ev-mute);
+  font-size: var(--font-size-11, 0.6875rem);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.sc-sockets-gem-events__consequence-icon {
+  flex: 0 0 1rem;
+  color: var(--sc-sockets-ev-accent);
+  text-align: center;
+}
+
+.sc-sockets-gem-events__consequence.has-error .sc-sockets-gem-events__consequence-icon { color: var(--sc-sockets-ev-danger); }
+
+.sc-sockets-gem-events__consequence-label {
+  flex: 0 0 7.5rem;
+  overflow: hidden;
+  font-size: var(--font-size-12, 0.75rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-sockets-gem-events__control {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.375rem;
+  min-width: 0;
+}
+
+.sc-sockets-gem-events__control > :is(input[type="text"], select) {
+  flex: 1 1 6rem;
+  width: auto;
+  min-width: 0;
+}
+
+/* Text keeps the room; a short select beside it (who sees a message, a resource change) stays narrow. */
+.sc-sockets-gem-events__control > input[type="text"] { flex-grow: 3; }
+.sc-sockets-gem-events__control > select.is-narrow { flex: 0 0 7.5rem; width: 7.5rem; }
+.sc-sockets-gem-events__control.is-drop-over { outline: 1px dashed var(--sc-sockets-ev-accent); outline-offset: 2px; }
+.sc-sockets-gem-events__text { font-size: var(--font-size-12, 0.75rem); }
+.sc-sockets-gem-events__sentence { flex: 1 1 auto; font-size: var(--font-size-12, 0.75rem); }
+.sc-sockets-gem-events__muted { color: var(--sc-sockets-ev-mute); font-size: var(--font-size-11, 0.6875rem); }
+
+/* What is under the row: option chips, notes, Lasts, summaries; aligned with the label. */
+.sc-sockets-gem-events__extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding-inline-start: 3.625rem;
+  color: var(--sc-sockets-ev-dim);
+  font-size: var(--font-size-11, 0.6875rem);
+}
+
+.sc-sockets-gem-events__extra.is-note { font-style: italic; }
+
+.sc-sockets-gem-events__inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.sc-sockets-gem-events__inline-field.is-end { margin-inline-start: auto; }
+.sc-sockets-gem-events__inline-field select { width: auto; min-width: 10rem; }
+.sc-sockets-gem-events__inline-field input[type="checkbox"] { margin: 0; }
+
+/* A document the row names or keeps: SC Resources' reference pill. */
+.sc-sockets-gem-events__pill {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 1.75rem;
+  padding: 0.125rem 0.125rem 0.125rem 0.25rem;
+  border: 1px solid var(--sc-sockets-ev-border);
+  border-radius: 4px;
+  background: var(--sc-sockets-ev-surface);
+}
+
+.sc-sockets-gem-events__pill.is-embedded {
+  border-style: dashed;
+  border-color: var(--sc-sockets-ev-accent);
+  background: var(--sc-sockets-ev-accent-soft);
+}
+
+.sc-sockets-gem-events__pill > img { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; border: 0; border-radius: 3px; object-fit: cover; }
+.sc-sockets-gem-events__pill > i { flex: 0 0 1.25rem; color: var(--sc-sockets-ev-accent); text-align: center; }
+
+.sc-sockets-gem-events .sc-sockets-gem-events__pill-open {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 0.375rem;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.sc-sockets-gem-events__pill-name {
+  overflow: hidden;
+  font-size: var(--font-size-12, 0.75rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-sockets-gem-events__pill > .sc-sockets-gem-events__pill-name { flex: 1 1 auto; min-width: 0; }
+
+/* Name and state share a line when there is room; in a narrow row the state goes below the name. */
+.sc-sockets-gem-events .sc-sockets-gem-events__pill-open { flex-wrap: wrap; row-gap: 0; }
+.sc-sockets-gem-events__pill-open > .sc-sockets-gem-events__pill-name { flex: 0 1 auto; }
+.sc-sockets-gem-events__pill-detail { color: var(--sc-sockets-ev-dim); font-size: var(--font-size-11, 0.6875rem); white-space: nowrap; }
+.sc-sockets-gem-events__pill-detail.is-approved { color: var(--sc-sockets-ev-ok); }
+.sc-sockets-gem-events__pill-detail.is-unapproved,
+.sc-sockets-gem-events__pill-detail:is(.is-needs-sc-resources, .is-needs-sc-resources-policy) { color: var(--sc-sockets-ev-warn); }
+
+.sc-sockets-gem-events .sc-sockets-gem-events__pill-clear {
+  flex: 0 0 auto;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--sc-sockets-ev-dim);
+  font-size: var(--font-size-11, 0.6875rem);
+  line-height: 1;
+}
+
+.sc-sockets-gem-events .sc-sockets-gem-events__pill-clear:is(:hover, :focus-visible) { color: var(--sc-sockets-ev-danger); }
+
+/* --- Add consequence menu (SC Resources: one button, the types beneath) ---- */
+
+.sc-sockets-gem-events__add-menu > summary { list-style: none; }
+.sc-sockets-gem-events__add-menu > summary::-webkit-details-marker { display: none; }
+
+.sc-sockets-gem-events__add-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  color: var(--sc-sockets-ev-accent);
+  font-size: var(--font-size-12, 0.75rem);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sc-sockets-gem-events__add-button:is(:hover, :focus-visible) { text-decoration: underline; }
+.sc-sockets-gem-events__add-button.is-disabled { color: var(--sc-sockets-ev-mute); pointer-events: none; }
+
+/* The menu floats over the card, below its button or above it when the sheet has no room below
+   (GemEventsPaneUI#placeMenu sets is-up and the height that fits); it never makes the sheet grow. */
+.sc-sockets-gem-events__add-menu { position: relative; }
+
+.sc-sockets-gem-events__menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  left: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.125rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  padding: 0.375rem;
+  border: 1px solid var(--sc-sockets-ev-border);
+  border-radius: 6px;
+  background: var(--dnd5e-background-card, var(--background, #1f1e1b));
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+}
+
+.sc-sockets-gem-events__add-menu.is-up > .sc-sockets-gem-events__menu {
+  top: auto;
+  bottom: calc(100% + 0.25rem);
+}
+
+.sc-sockets-gem-events .sc-sockets-gem-events__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto;
+  height: auto;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: var(--sc-sockets-ev-text);
+  font-size: var(--font-size-12, 0.75rem);
+  text-align: start;
+}
+
+.sc-sockets-gem-events .sc-sockets-gem-events__menu-item > i { flex: 0 0 1rem; color: var(--sc-sockets-ev-accent); text-align: center; }
+.sc-sockets-gem-events .sc-sockets-gem-events__menu-item small { display: block; color: var(--sc-sockets-ev-mute); font-size: var(--font-size-10, 0.65625rem); line-height: 1.2; }
+.sc-sockets-gem-events .sc-sockets-gem-events__menu-item:is(:hover, :focus-visible):not(:disabled) { background: var(--sc-sockets-ev-accent-soft); }
+.sc-sockets-gem-events .sc-sockets-gem-events__menu-item:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* --- Enabled toggle (a real checkbox, drawn as a switch) ---------------- */
+
+.sc-sockets-gem-events__toggle {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.sc-sockets-gem-events__toggle input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sc-sockets-gem-events__toggle-track {
+  position: relative;
+  width: 1.875rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: var(--sc-sockets-ev-border);
+  transition: background-color 120ms ease-out;
+}
+
+.sc-sockets-gem-events__toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 120ms ease-out;
+}
+
+.sc-sockets-gem-events__toggle input:checked + .sc-sockets-gem-events__toggle-track { background: var(--sc-sockets-ev-accent); }
+.sc-sockets-gem-events__toggle input:checked + .sc-sockets-gem-events__toggle-track::after { transform: translateX(0.875rem); }
+
+.sc-sockets-gem-events__toggle input:focus-visible + .sc-sockets-gem-events__toggle-track {
+  outline: 2px solid var(--sc-sockets-ev-accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-sockets-gem-events__toggle-track,
+  .sc-sockets-gem-events__toggle-track::after { transition: none; }
+}
+
+/* =========================================================================
+   Grant dialog (templates/gem-events/grant-dialog.hbs, GemGrantDialog): the
+   SC module window look, like the choice prompt, whose tokens and window
+   chrome it shares (see the choice prompt section).
+   ========================================================================= */
+
+.sc-sockets-gem-grant {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 0;
+  color: var(--sc-sockets-gc-text);
+  font-size: 13px;
+}
+
+/* Section heading: small caps label, the long explanation behind the (i). */
+.sc-sockets-gem-grant__heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.sc-sockets-gem-grant__heading h4 {
+  margin: 0;
+  border: 0;
+  color: var(--sc-sockets-gc-text-dim);
+  font-family: var(--sc-sockets-gc-font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sc-sockets-gem-grant__help {
+  display: inline-flex;
+  color: var(--sc-sockets-gc-info);
+  font-size: 12px;
+  cursor: help;
+  border-radius: 50%;
+}
+
+.sc-sockets-gem-grant__help:focus-visible { outline: 2px solid var(--sc-sockets-gc-accent); outline-offset: 2px; }
+.sc-sockets-gem-grant__help { position: relative; }
+
+/* Keyboard: the pool's explanation, shown while the (i) has focus (the pointer gets Foundry's tooltip). */
+.sc-sockets-gem-grant__note {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: none;
+  width: max-content;
+  max-width: 20rem;
+  padding: 6px 8px;
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 4px;
+  background: var(--sc-sockets-gc-bg-1);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  color: var(--sc-sockets-gc-text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-transform: none;
+}
+
+.sc-sockets-gem-grant__help:focus-visible > .sc-sockets-gem-grant__note { display: block; }
+
+/* Pool rows: the choice row of the prompt; the box at the end, the pencil before it. */
+.sc-sockets-gem-grant__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-sockets-gem-grant__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 6px;
+  min-height: 44px;
+  margin: 0;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg-2);
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.sc-sockets-gem-grant__row:hover { background: var(--sc-sockets-gc-bg-hover); }
+
+.sc-sockets-gem-grant__row.is-on {
+  border-color: var(--sc-sockets-gc-accent);
+  background: color-mix(in srgb, var(--sc-sockets-gc-accent) 10%, var(--sc-sockets-gc-bg-2));
+}
+
+.sc-sockets-gem-grant__row:not(.is-on) :is(.sc-sockets-gem-grant__thumb, .sc-sockets-gem-grant__name) { opacity: 0.6; }
+.sc-sockets-gem-grant__row.is-missing { border-color: var(--sc-sockets-gc-danger); }
+.sc-sockets-gem-grant__row.is-missing em { color: var(--sc-sockets-gc-danger); font-style: normal; }
+.sc-sockets-gem-grant__row:has(input[type="checkbox"]:focus-visible) { outline: 2px solid var(--sc-sockets-gc-accent); outline-offset: 1px; }
+.sc-sockets-gem-grant__row > p { grid-column: 1 / -1; margin: 0; }
+
+.sc-sockets-gem-grant__pick {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.sc-sockets-gem-grant__row:not(.is-on) .sc-sockets-gem-grant__pick { grid-column: 1 / 3; }
+
+.sc-sockets-gem-grant__thumb {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 5px;
+  background: var(--sc-sockets-gc-bg);
+  object-fit: cover;
+}
+
+.sc-sockets-gem-grant__thumb.is-icon { display: grid; place-items: center; color: var(--sc-sockets-gc-text-dim); }
+.sc-sockets-gem-grant__thumb[src*="dnd5e/icons/svg/activity/"] { padding: 4px; background: #23272b; object-fit: contain; }
+
+.sc-sockets-gem-grant__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.sc-sockets-gem-grant__kind {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 999px;
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The custom label is on demand: the pencil opens the field under the name. */
+.sc-sockets-gem-grant .sc-sockets-gem-grant__rename {
+  grid-column: 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sc-sockets-gc-text-mute);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.sc-sockets-gem-grant .sc-sockets-gem-grant__rename:hover { border-color: var(--sc-sockets-gc-border-strong); color: var(--sc-sockets-gc-text); }
+.sc-sockets-gem-grant .sc-sockets-gem-grant__rename[aria-expanded="true"] { color: var(--sc-sockets-gc-accent); }
+
+.sc-sockets-gem-grant__row input[type="checkbox"] {
+  grid-column: 3;
+  grid-row: 1;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--sc-sockets-gc-text-mute);
+  border-radius: 4px;
+  background: var(--sc-sockets-gc-bg);
+  cursor: pointer;
+}
+
+.sc-sockets-gem-grant__row input[type="checkbox"]::before,
+.sc-sockets-gem-grant__row input[type="checkbox"]::after { content: none; display: none; }
+
+.sc-sockets-gem-grant__row input[type="checkbox"]:checked {
+  border-color: var(--sc-sockets-gc-accent);
+  background: var(--sc-sockets-gc-accent) center / 11px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4.5' fill='none' stroke='%2306231a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.sc-sockets-gem-grant__row input[type="checkbox"]:focus-visible { outline: none; box-shadow: none; }
+
+.sc-sockets-gem-grant__row input[type="text"].sc-sockets-gem-grant__label {
+  grid-column: 1 / -1;
+  width: calc(100% - 42px);
+  margin-left: 42px;
+}
+
+/* Fields: label left, control right, hints under the control. */
+.sc-sockets-gem-grant__settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 8px;
+  background: var(--sc-sockets-gc-bg-1);
+}
+
+.sc-sockets-gem-grant__field {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.sc-sockets-gem-grant__field > :is(label, .sc-sockets-gem-grant__field-label) {
+  margin: 0;
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sc-sockets-gem-grant__field > p { grid-column: 2; margin: 0; }
+.sc-sockets-gem-grant__control { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+.sc-sockets-gem-grant__hint {
+  color: var(--sc-sockets-gc-text-mute);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.sc-sockets-gem-grant__hint.is-note { color: var(--sc-sockets-gc-warn); }
+
+.sc-sockets-gem-grant :is(input[type="text"], input[type="number"]) {
+  height: 30px;
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 5px;
+  background: var(--sc-sockets-gc-bg);
+  color: var(--sc-sockets-gc-text);
+  font-family: var(--sc-sockets-gc-font-body);
+  font-size: 13px;
+}
+
+.sc-sockets-gem-grant input[type="text"] { flex: 1; width: 100%; padding: 0 8px; }
+.sc-sockets-gem-grant input::placeholder { color: var(--sc-sockets-gc-text-mute); }
+.sc-sockets-gem-grant :is(input[type="text"], input[type="number"]):focus { border-color: var(--sc-sockets-gc-accent); outline: none; box-shadow: 0 0 0 1px var(--sc-sockets-gc-accent); }
+
+/* Compact stepper: − [n] + of N selected. */
+.sc-sockets-gem-grant__stepper input[type="number"] { flex: 0 0 44px; width: 44px; padding: 0; text-align: center; }
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__icon-button {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 5px;
+  background: var(--sc-sockets-gc-bg-2);
+  color: var(--sc-sockets-gc-text);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__icon-button:hover:not(:disabled) { background: var(--sc-sockets-gc-bg-hover); }
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__icon-button:disabled { opacity: 0.4; }
+.sc-sockets-gem-grant__of { margin-left: 4px; color: var(--sc-sockets-gc-text-dim); font-size: 12px; white-space: nowrap; }
+
+/* Segmented control: real radios (arrow keys move between them), drawn as one bar. */
+.sc-sockets-gem-grant__segments {
+  display: flex;
+  flex: 1;
+  padding: 2px;
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg);
+}
+
+.sc-sockets-gem-grant__segment {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+.sc-sockets-gem-grant__segment:hover { color: var(--sc-sockets-gc-text); }
+.sc-sockets-gem-grant__segment input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sc-sockets-gem-grant__segment:has(input:checked) { background: var(--sc-sockets-gc-accent); color: var(--sc-sockets-gc-text-on-acc); }
+.sc-sockets-gem-grant__segment:has(input:focus-visible) { outline: 2px solid var(--sc-sockets-gc-accent); outline-offset: 2px; }
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__note {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 11.5px;
+}
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__note > i { color: var(--sc-sockets-gc-info); padding-top: 2px; }
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__error { color: var(--sc-sockets-gc-danger); font-size: 11.5px; }
+
+/* Footer: Cancel secondary, Apply the only green primary. */
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__footer {
+  display: flex;
+  gap: 8px;
+  margin: 2px -16px 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--sc-sockets-gc-border);
+  background: var(--sc-sockets-gc-bg-1);
+}
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button {
+  flex: 1;
+  height: auto;
+  min-height: 32px;
+  margin: 0;
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg-2);
+  color: var(--sc-sockets-gc-text);
+  font-family: var(--sc-sockets-gc-font-body);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button:hover:not(:disabled) { background: var(--sc-sockets-gc-bg-hover); }
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button.is-primary {
+  border-color: var(--sc-sockets-gc-accent);
+  background: var(--sc-sockets-gc-accent);
+  color: var(--sc-sockets-gc-text-on-acc);
+}
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button.is-primary:hover:not(:disabled) { background: #26c084; }
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button:disabled { opacity: 0.45; cursor: not-allowed; }
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button:focus { outline: 1px solid var(--sc-sockets-gc-accent); outline-offset: 1px; box-shadow: none; }
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button:focus-visible { outline-width: 2px; }
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__warning {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  color: var(--sc-sockets-gc-warn);
+  font-size: 11.5px;
+}
+
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__error[hidden],
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__step-errors:empty { display: none; }
+.sc-sockets-gem-grant [aria-invalid="true"] { border-color: var(--sc-sockets-gc-danger) !important; }
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__static { margin: 0; color: var(--sc-sockets-gc-text-dim); font-size: 12px; }
+
+/* --- Choice prompt (templates/gem-events/choice-prompt.hbs) ------------------
+   A DialogV2 of the module in the SC module window look (Verdant). Its tokens
+   and window chrome are the module's shared ones: css/sc-theme.css. */
+
+:is(.sc-sockets-gem-choice-dialog, .sc-sockets-gem-event-step-dialog) .window-content { padding: 0; background: transparent; }
+
+.sc-sockets-gem-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 10px;
+}
+
+/* Who, what and how many: the gem, the question, and the count chosen so far. */
+.sc-sockets-gem-choice__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.sc-sockets-gem-choice__header img {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--sc-sockets-gc-accent-dim);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg-1);
+  object-fit: cover;
+}
+
+.sc-sockets-gem-choice__header h3 {
+  margin: 0;
+  border: 0;
+  color: var(--sc-sockets-gc-text);
+  font-family: var(--sc-sockets-gc-font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sc-sockets-gem-choice__header p {
+  margin: 2px 0 0;
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 11.5px;
+}
+
+/* The count as a pill: it turns to the success color once N are chosen. */
+.sc-sockets-gem-choice__counter {
+  justify-self: end;
+  margin: 0;
+  padding: 2px 10px;
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 999px;
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sc-sockets-gem-choice__counter.is-complete {
+  border-color: var(--sc-sockets-gc-success);
+  background: var(--sc-sockets-gc-success-soft);
+  color: var(--sc-sockets-gc-success);
+}
+
+.sc-sockets-gem-choice__replacing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--sc-sockets-gc-warn);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--sc-sockets-gc-warn) 12%, transparent);
+  font-size: 12px;
+}
+
+.sc-sockets-gem-choice__replacing img { width: 24px; height: 24px; border: 0; border-radius: 4px; }
+.sc-sockets-gem-choice__replacing i { color: var(--sc-sockets-gc-warn); }
+
+/* The options: SC choice rows, one per line, the checkbox at the end. */
+.sc-sockets-gem-choice__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sc-sockets-gem-choice__card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg-2);
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.sc-sockets-gem-choice__card:hover { background: var(--sc-sockets-gc-bg-hover); }
+.sc-sockets-gem-choice__card.is-checked { border-color: var(--sc-sockets-gc-accent); background: var(--sc-sockets-gc-accent-soft); }
+.sc-sockets-gem-choice__card:has(input:focus-visible) { outline: 2px solid var(--sc-sockets-gc-accent); outline-offset: 1px; }
+/* Unavailable: the option fades, its reason stays readable. */
+.sc-sockets-gem-choice__card.is-unavailable { cursor: not-allowed; }
+.sc-sockets-gem-choice__card.is-unavailable :is(.sc-sockets-gem-choice__thumb, .sc-sockets-gem-choice__name, input) { opacity: 0.45; }
+.sc-sockets-gem-choice__card:has(input:disabled):not(.is-unavailable):not(.is-checked) { opacity: 0.6; cursor: default; }
+
+/* The real checkbox, drawn as the SC 16px box, last in the row. */
+.sc-sockets-gem-choice__card input[type="checkbox"] {
+  grid-column: 3;
+  grid-row: 1;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--sc-sockets-gc-text-mute);
+  border-radius: 4px;
+  background: var(--sc-sockets-gc-bg);
+  cursor: inherit;
+}
+
+.sc-sockets-gem-choice__card input[type="checkbox"]:checked {
+  border-color: var(--sc-sockets-gc-accent);
+  background: var(--sc-sockets-gc-accent) center / 11px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4.5' fill='none' stroke='%2306231a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.sc-sockets-gem-choice__card input[type="checkbox"]:focus-visible { outline: none; }
+
+/* Foundry v14 draws its own box and check with pseudo-elements; this row draws its own. */
+.sc-sockets-gem-choice__card input[type="checkbox"]::before,
+.sc-sockets-gem-choice__card input[type="checkbox"]::after {
+  content: none;
+  display: none;
+}
+
+.sc-sockets-gem-choice__thumb {
+  grid-column: 1;
+  grid-row: 1;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.sc-sockets-gem-choice__thumb.is-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--sc-sockets-gc-bg-1);
+  color: var(--sc-sockets-gc-accent);
+}
+
+.sc-sockets-gem-choice__text {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sc-sockets-gem-choice__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--sc-sockets-gc-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.sc-sockets-gem-choice__kind,
+.sc-sockets-gem-choice__current {
+  padding: 0 6px;
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 999px;
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+.sc-sockets-gem-choice__current {
+  border-color: var(--sc-sockets-gc-success);
+  background: var(--sc-sockets-gc-success-soft);
+  color: var(--sc-sockets-gc-success);
+}
+
+.sc-sockets-gem-choice__description,
+.sc-sockets-gem-choice__reason {
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.sc-sockets-gem-choice__reason { color: var(--sc-sockets-gc-warn); font-style: italic; }
+
+.sc-sockets-gem-choice__note {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 2px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--sc-sockets-gc-border-soft);
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 11.5px;
+}
+
+.sc-sockets-gem-choice__note > i { color: var(--sc-sockets-gc-info); }
+
+/* Footer: the SC window footer; Confirm is the only primary button. */
+.sc-sockets-gem-choice-dialog .form-footer {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1px solid var(--sc-sockets-gc-border-strong);
+  background: var(--sc-sockets-gc-bg-1);
+}
+
+.sc-sockets-gem-choice-dialog .form-footer {
+  align-items: stretch;
+}
+
+/* A label names every option chosen, so it may wrap: the button grows with it, never below 32px. */
+.sc-sockets-gem-choice-dialog .form-footer button {
+  flex: 1;
+  height: auto;
+  min-height: 32px;
+  padding: 6px 10px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg-2);
+  color: var(--sc-sockets-gc-text);
+  font-family: var(--sc-sockets-gc-font-body);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sc-sockets-gem-choice-dialog .form-footer button:hover:not(:disabled) { background: var(--sc-sockets-gc-bg-hover); }
+
+.sc-sockets-gem-choice-dialog .form-footer button[data-action="confirm"],
+.sc-sockets-gem-choice-dialog .form-footer button[data-action="keep"] {
+  border-color: var(--sc-sockets-gc-accent);
+  background: var(--sc-sockets-gc-accent);
+  color: var(--sc-sockets-gc-text-on-acc);
+}
+
+.sc-sockets-gem-choice-dialog .form-footer button[data-action="confirm"]:hover:not(:disabled),
+.sc-sockets-gem-choice-dialog .form-footer button[data-action="keep"]:hover:not(:disabled) {
+  border-color: var(--sc-sockets-gc-accent-dim);
+  background: var(--sc-sockets-gc-accent-dim);
+  color: var(--sc-sockets-gc-text);
+}
+
+/* In a rest prompt Keep is the default and Change the secondary choice. */
+.sc-sockets-gem-choice-dialog.is-rest .form-footer button[data-action="confirm"] {
+  border-color: var(--sc-sockets-gc-border);
+  background: var(--sc-sockets-gc-bg-2);
+  color: var(--sc-sockets-gc-text);
+}
+
+.sc-sockets-gem-choice-dialog .form-footer button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Foundry rings a focused button in its own orange; in this window the ring is the accent, set off from the button. */
+.sc-sockets-gem-choice-dialog .form-footer button:focus {
+  outline: 1px solid var(--sc-sockets-gc-accent);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+.sc-sockets-gem-choice-dialog .form-footer button:focus-visible { outline: 2px solid var(--sc-sockets-gc-accent); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-sockets-gem-choice__card { transition: none; }
+}
+
+/* Events pill in +Details: the dot turns red when an event has a problem. */
+.sc-sockets-gem-pill-dot.is-error {
+  background: var(--color-level-error, #e2675c);
+}
+
+/* --- Macro editor (templates/gem-events/macro-editor.hbs) ---------------
+   The SC window look (tokens and chrome: css/sc-theme.css), as in the approved mockup
+   (handoff/67/mockup/macro-theme): a head strip with the caption and the status
+   pill, the code in a darker panel, the variables, and the footer strip of the
+   choice box. The player's editor is the same, without Approve. */
+
+.sc-sockets-gem-macro-editor .window-content { padding: 0; background: transparent; }
+
+/* Foundry's .standard-form (a class of this window) spaces the header and the content 16px apart. */
+.sc-sockets-gem-macro-editor.application { gap: 0; }
+
+.sc-sockets-gem-macro {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+.sc-sockets-gem-macro__head,
+/* A player reads the macro: the same dark panel, as a readonly textarea (focusable, selectable, read aloud). */
+.sc-sockets-gem-macro__readonly {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 14px 0;
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 12px;
+}
+
+.sc-sockets-gem-macro textarea.sc-sockets-gem-macro__code {
+  flex: 1 1 auto;
+  min-height: 12rem;
+  margin: 8px 14px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-code-bg);
+  /* The code panel's fixed text colour (it is dark in every theme). */
+  color: #e6e8ea;
+  font-family: var(--font-monospace, "JetBrains Mono", ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre;
+  resize: none;
+  color-scheme: dark;
+}
+
+.sc-sockets-gem-macro textarea.sc-sockets-gem-macro__code:focus-visible {
+  outline: 2px solid var(--sc-sockets-gc-accent);
+  outline-offset: 1px;
+}
+
+.sc-sockets-gem-macro__variables {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-sockets-gem-macro__head { padding: 12px 14px 0; }
+
+/* The caption takes its own line; the status pill and Approve share the next one. */
+.sc-sockets-gem-macro__head > .sc-sockets-gem-macro__caption { flex: 1 1 100%; }
+
+.sc-sockets-gem-macro__caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sc-sockets-gem-macro__subject { color: var(--sc-sockets-gc-text); }
+
+.sc-sockets-gem-macro__caption .fa-circle-info { color: var(--sc-sockets-gc-info); font-size: 12px; }
+
+.sc-sockets-gem-macro__caption .fa-circle-info:focus-visible {
+  outline: 2px solid var(--sc-sockets-gc-accent);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+.sc-sockets-gem-macro__status {
+  --sc-sockets-gm-status: var(--sc-sockets-gc-text-dim);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--sc-sockets-gm-status) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sc-sockets-gm-status) 12%, transparent);
+  color: var(--sc-sockets-gm-status);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sc-sockets-gem-macro__status:is([data-state="approved"], [data-state="all"]) { --sc-sockets-gm-status: var(--sc-sockets-gc-success); }
+.sc-sockets-gem-macro__status:is([data-state="unapproved"], [data-state="pending"]) { --sc-sockets-gm-status: var(--sc-sockets-gc-warn); }
+.sc-sockets-gem-macro__status[data-state="off"] { --sc-sockets-gm-status: var(--sc-sockets-gc-danger); }
+
+.sc-sockets-gem-macro-editor :is(.sc-sockets-gem-macro__head, .sc-sockets-gem-macro__variables) button {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+
+/* The window content only: the header buttons draw their icons with Font Awesome's font. */
+.sc-sockets-gem-macro button { font-family: var(--sc-sockets-gc-font-body); }
+
+.sc-sockets-gem-macro-editor .sc-sockets-gem-macro__head [data-gem-macro-approve] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-inline-start: auto;
+  padding: 0 12px;
+  border: 1px solid var(--sc-sockets-gc-accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sc-sockets-gc-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sc-sockets-gem-macro-editor .sc-sockets-gem-macro__head [data-gem-macro-approve]:hover { background: var(--sc-sockets-gc-accent-soft); }
+.sc-sockets-gem-macro-editor .sc-sockets-gem-macro__head [data-gem-macro-approve][hidden] { display: none; }
+
+/* CodeMirror reads Foundry's input, gutter and syntax variables: set them on the element of this window only.
+   The panel is dark in either Foundry theme, so text, caret and syntax take Foundry's own dark-theme values
+   (foundry2.css, code-mirror); the light theme would otherwise paint dark text on the dark panel. */
+.sc-sockets-gem-macro code-mirror {
+  --input-background-color: var(--sc-sockets-gc-code-bg);
+  --input-border-color: transparent;
+  --input-box-shadow: none;
+  --input-text-color: var(--sc-sockets-gc-text);
+  --input-focus-text-color: var(--sc-sockets-gc-text);
+  --input-focus-outline-color: transparent;
+  --gutter-background-color: var(--sc-sockets-gc-bg-1);
+  --gutter-border-color: var(--sc-sockets-gc-border);
+  --gutter-text-color: var(--sc-sockets-gc-text-mute);
+  --active-line-color: #ffffff08;
+  /* Dark enough that every syntax colour keeps 4.5:1 over a selection (worst: #e06c75 at 4.6:1). */
+  --color-text-selection-bg: #18293b;
+  --syntax-keyword-color: #c678dd;
+  --syntax-comment-color: #8f99a3;
+  --syntax-operator-color: #56b6c2;
+  --syntax-separator-color: var(--syntax-operator-color);
+  --syntax-brace-color: var(--sc-sockets-gc-text);
+  --syntax-parenthesis-color: var(--syntax-brace-color);
+  --syntax-square-bracket-color: var(--syntax-brace-color);
+  --syntax-var-name-color: #e06c75;
+  --syntax-func-name-color: #61afef;
+  --syntax-method-name-color: var(--syntax-func-name-color);
+  --syntax-local-var-color: #ffffff;
+  --syntax-class-name-color: #e5c07b;
+  --syntax-prop-def-color: #e06c75;
+  --syntax-prop-name-color: var(--sc-sockets-gc-text);
+  --syntax-boolean-color: #d19a66;
+  --syntax-number-color: #e5c07b;
+  --syntax-string-color: #98c379;
+  --syntax-regexp-color: #56b6c2;
+  --syntax-invalid-color: #ff6b6b;
+  --syntax-angle-bracket-color: var(--sc-sockets-gc-text);
+  --syntax-tag-color: var(--syntax-class-name-color);
+  --syntax-attr-name-color: var(--syntax-prop-def-color);
+  --syntax-attr-value-color: var(--syntax-string-color);
+  --syntax-meta-color: var(--syntax-tag-color);
+  caret-color: var(--sc-sockets-gc-text);
+  color: var(--sc-sockets-gc-text);
+  flex: 1 1 auto;
+  min-height: 12rem;
+  margin: 12px 14px 0;
+  overflow: auto;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-code-bg);
+}
+
+/* A selection dark enough for 4.5:1 text cannot also stand 3:1 apart from the panel: its fill stays dark
+   (--color-text-selection-bg) and an info-blue edge (about 4:1 against the panel) marks it. */
+.sc-sockets-gem-macro code-mirror .cm-selectionLayer .cm-selectionBackground {
+  box-shadow: inset 0 0 0 1px var(--sc-sockets-gc-info);
+}
+
+.sc-sockets-gem-macro code-mirror:focus-within {
+  border-color: var(--sc-sockets-gc-accent);
+  box-shadow: 0 0 0 1px var(--sc-sockets-gc-accent);
+}
+
+.sc-sockets-gem-macro__variables {
+  gap: 6px;
+  padding: 10px 14px 12px;
+}
+
+.sc-sockets-gem-macro__variables .sc-sockets-gem-macro__caption { margin-inline-end: 4px; }
+
+.sc-sockets-gem-macro-editor .sc-sockets-gem-macro__variables button {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--sc-sockets-gc-border-strong);
+  border-radius: 5px;
+  background: var(--sc-sockets-gc-bg-2);
+  color: var(--sc-sockets-gc-text);
+  font-family: var(--font-monospace, monospace);
+  font-size: 12px;
+}
+
+.sc-sockets-gem-macro-editor .sc-sockets-gem-macro__variables button:hover {
+  border-color: var(--sc-sockets-gc-accent);
+  background: var(--sc-sockets-gc-bg-hover);
+}
+
+.sc-sockets-gem-macro-editor footer {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--sc-sockets-gc-border-soft);
+  background: transparent;
+}
+
+.sc-sockets-gem-macro-editor footer button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 32px;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-bg-2);
+  color: var(--sc-sockets-gc-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sc-sockets-gem-macro-editor footer button:hover { background: var(--sc-sockets-gc-bg-hover); }
+
+.sc-sockets-gem-macro-editor footer button[data-action="save"] {
+  border-color: var(--sc-sockets-gc-accent);
+  background: var(--sc-sockets-gc-accent);
+  color: var(--sc-sockets-gc-text-on-acc);
+}
+
+.sc-sockets-gem-macro-editor footer button[data-action="save"]:hover {
+  border-color: var(--sc-sockets-gc-accent-dim);
+  background: var(--sc-sockets-gc-accent-dim);
+  color: var(--sc-sockets-gc-text);
+}
+
+/* Foundry rings focus in its own orange; here the ring is the accent. */
+.sc-sockets-gem-macro-editor button:focus { outline: none; box-shadow: none; }
+.sc-sockets-gem-macro-editor button:focus-visible { outline: 2px solid var(--sc-sockets-gc-accent); outline-offset: 1px; }
+
+/* dnd5e's activity type icons are white SVGs (drawn by its <dnd5e-icon>); shown as an <img> they need a
+   dark ground to be seen on a light sheet or window, as dnd5e's own activity rows give them. */
+:is(.sc-sockets-gem-events, .sc-sockets-gem-event-step, .sc-sockets-gem-choice) img[src*="dnd5e/icons/svg/activity/"] {
+  padding: 2px;
+  border-radius: 3px;
+  background: #23272b;
+}
+
+/* --- Pool marks on the gem sheet (GemPoolMarksUI) ---------------------------
+   "Option": neutral, it goes only if chosen; "Chosen": amber, it always goes;
+   the reserve strip lists what a permanent choice left out of the gem. */
+.sc-sockets-pool-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-self: center;
+  width: max-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 7px 1px 6px;
+  border: 1px solid #6f8fb0;
+  border-radius: 999px;
+  background: #6f8fb01f;
+  color: #a9bfd6;
+  font-family: var(--dnd5e-font-roboto, "Signika", system-ui, sans-serif);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.sc-sockets-pool-mark i { font-size: 9px; }
+/* In the row's name block: a column of its own, centred on the row, after the name. */
+.item-name > .sc-sockets-pool-mark { margin-left: auto; margin-right: 12px; }
+.sc-sockets-pool-mark.is-automatic { border-color: #6f8fb0; border-style: dashed; }
+.sc-sockets-pool-mark.is-chosen { border-color: #d09b3c; background: #d09b3c24; color: #e0ad52; }
+.theme-light .sc-sockets-pool-mark { color: #3d5a78; background: #6f8fb01a; }
+.theme-light .sc-sockets-pool-mark.is-chosen { color: #8a5d12; background: #d09b3c1f; }
+
+.sc-sockets-pool-reserve {
+  margin: 10px 0 4px;
+  padding: 8px 10px;
+  border: 1px dashed #6b7480;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 12%);
+  font-size: 12px;
+}
+
+.sc-sockets-pool-reserve header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.sc-sockets-pool-reserve__help { position: relative; display: inline-flex; color: #4a8cd1; cursor: help; border-radius: 50%; }
+.sc-sockets-pool-reserve__help:focus-visible { outline: 2px solid #4a8cd1; outline-offset: 2px; }
+
+/* Keyboard: the mark's and the reserve's explanation, shown while focused (as the Events pane's help). */
+.sc-sockets-pool-mark { position: relative; }
+.sc-sockets-pool-mark:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+:is(.sc-sockets-pool-mark, .sc-sockets-pool-reserve__help) > :is(.sc-sockets-pool-mark__note, .sc-sockets-pool-reserve__note) {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: none;
+  width: max-content;
+  max-width: 18rem;
+  padding: 6px 8px;
+  border: 1px solid #4a5560;
+  border-radius: 4px;
+  background: #1b1f22;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  color: #e6e8ea;
+  font-family: var(--dnd5e-font-roboto, "Signika", system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.4;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+
+.sc-sockets-pool-reserve__help > .sc-sockets-pool-reserve__note { right: auto; left: 0; }
+:is(.sc-sockets-pool-mark, .sc-sockets-pool-reserve__help):focus-visible > :is(.sc-sockets-pool-mark__note, .sc-sockets-pool-reserve__note) { display: block; }
+
+/* The GM's undo of a permanent choice: a small secondary button at the strip's end. */
+.sc-sockets-pool-reserve .sc-sockets-pool-reserve__undo {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: 24px;
+  margin: 0 0 0 auto;
+  padding: 0 9px;
+  border: 1px solid #6b7480;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.sc-sockets-pool-reserve .sc-sockets-pool-reserve__undo:hover { border-color: #d09b3c; color: #e0ad52; }
+.sc-sockets-pool-reserve .sc-sockets-pool-reserve__undo:focus-visible { outline: 2px solid #d09b3c; outline-offset: 2px; }
+.sc-sockets-pool-reserve ul { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
+.sc-sockets-pool-reserve li { display: flex; align-items: center; gap: 6px; opacity: 0.75; }
+.sc-sockets-pool-reserve img { width: 22px; height: 22px; border: 0; border-radius: 4px; object-fit: cover; }
+.sc-sockets-pool-reserve img[src*="dnd5e/icons/svg/activity/"] { padding: 3px; background: #23272b; object-fit: contain; }
+.theme-light .sc-sockets-pool-reserve { background: rgb(0 0 0 / 4%); }
