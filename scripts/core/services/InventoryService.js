@@ -2,6 +2,7 @@ import { HostOperationQueue } from "../support/HostOperationQueue.js";
 import { GemCriteria } from "../../domain/gems/GemCriteria.js";
 import { DebugTrace } from "../support/DebugTrace.js";
 import { GemBreakService } from "../../domain/gems/GemBreakService.js";
+import { GemEventSchema } from "../../domain/gems/events/GemEventSchema.js";
 
 export class InventoryService {
   static #ASCENDANT_ITEMS_MODULE_ID = "sc-ascendant-items";
@@ -145,6 +146,12 @@ export class InventoryService {
       return false;
     }
 
+    // A gem whose events were edited must not merge into copies of its source
+    // with other events (or none), and lose them. "" on both sides: no events.
+    if (itemStackData.gemEvents !== payloadStackData.gemEvents) {
+      return false;
+    }
+
     if (itemStackData.type !== payloadStackData.type) {
       return false;
     }
@@ -169,6 +176,12 @@ export class InventoryService {
 
     // Same reasoning for an unidentified gem and its identified twin.
     if (itemStackData.unidentified !== payloadStackData.unidentified) {
+      return false;
+    }
+
+    // Copies of one source differ in spent uses once used: a spent gem merged
+    // into a stack of unused ones would lose what it spent.
+    if (itemStackData.spentUses !== payloadStackData.spentUses) {
       return false;
     }
 
@@ -208,6 +221,7 @@ export class InventoryService {
 
     return {
       raw,
+      gemEvents: GemEventSchema.fingerprint(raw),
       type,
       name,
       img,
@@ -215,9 +229,28 @@ export class InventoryService {
       sourceId,
       broken: GemBreakService.isBroken(raw),
       unidentified: raw?.system?.identified === false,
+      spentUses: InventoryService.#describeSpentUses(raw),
       hasAscendantState: InventoryService.#hasAscendantItemState(raw),
       fingerprint: sourceId ? "" : InventoryService.#buildStackFingerprint(raw)
     };
+  }
+
+  /**
+   * The item's and its activities' spent uses, ignoring unspent ones so that
+   * items without any spent use keep stacking as before.
+   */
+  static #describeSpentUses(source) {
+    const spent = [];
+    const itemSpent = Number(source?.system?.uses?.spent) || 0;
+    if (itemSpent) spent.push(["", itemSpent]);
+    const activities = source?.system?.activities;
+    if (activities && typeof activities === "object" && !Array.isArray(activities)) {
+      for (const [id, activity] of Object.entries(activities)) {
+        const activitySpent = Number(activity?.uses?.spent) || 0;
+        if (activitySpent) spent.push([id, activitySpent]);
+      }
+    }
+    return JSON.stringify(spent.sort(([left], [right]) => left.localeCompare(right)));
   }
 
   static #hasAscendantItemState(source) {

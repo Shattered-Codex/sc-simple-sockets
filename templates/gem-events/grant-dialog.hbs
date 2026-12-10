@@ -1,0 +1,137 @@
+{{!-- Grant dialog: the pool, count, mode and permanence (grant) or duration (tempGrant) of a gem grant.
+     Context: GemGrantDialog#_prepareContext (gemGrantForm.js). The SC module window look, like the choice prompt. --}}
+{{#*inline "poolRow"}}
+<li class="sc-sockets-gem-grant__row{{#if on}} is-on{{/if}}{{#if missing}} is-missing{{/if}}{{#if label}} has-label{{/if}}">
+  <input type="hidden" name="pool.{{row}}.ref" value="{{ref}}">
+  <input type="hidden" name="pool.{{row}}.id" value="{{id}}">
+  <label class="sc-sockets-gem-grant__pick" for="sc-gem-grant-on-{{row}}">
+    {{#if img}}<img class="sc-sockets-gem-grant__thumb" src="{{img}}" alt="">{{else}}<span class="sc-sockets-gem-grant__thumb is-icon" aria-hidden="true"><i class="{{icon}}"></i></span>{{/if}}
+    <span class="sc-sockets-gem-grant__name">{{name}}{{#if missing}} <em>({{labels.missing}})</em>{{/if}}</span>
+    <span class="sc-sockets-gem-grant__kind">{{kindLabel}}</span>
+  </label>
+  {{#if on}}
+  <button type="button" class="sc-sockets-gem-grant__rename" data-action="editLabel" aria-controls="sc-gem-grant-label-{{row}}"
+          aria-expanded="{{#if label}}true{{else}}false{{/if}}" aria-label="{{labels.optionLabel}}" data-tooltip="{{labels.optionLabel}}">
+    <i class="fa-solid fa-pen" aria-hidden="true"></i>
+  </button>
+  {{/if}}
+  <input type="checkbox" id="sc-gem-grant-on-{{row}}" name="pool.{{row}}.on" {{#if on}}checked{{/if}}>
+  {{#if on}}
+  <input type="text" class="sc-sockets-gem-grant__label" id="sc-gem-grant-label-{{row}}" name="pool.{{row}}.label" value="{{label}}"
+         placeholder="{{name}}" aria-label="{{labels.optionLabel}}" {{#unless label}}hidden{{/unless}}>
+  {{/if}}
+  {{#if errorFor}}<p class="sc-sockets-gem-event-step__error" data-error-for="{{errorFor}}" {{#unless error}}hidden{{/unless}}>{{error}}</p>{{/if}}
+  {{#if warning}}<p class="sc-sockets-gem-event-step__warning"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> {{warning}}</p>{{/if}}
+</li>
+{{/inline}}
+{{#*inline "segments"}}
+<div class="sc-sockets-gem-grant__segments" role="radiogroup" aria-label="{{label}}">
+  {{#each options}}
+  <label class="sc-sockets-gem-grant__segment{{#if checked}} is-checked{{/if}}">
+    <input type="radio" name="{{../name}}" value="{{value}}" {{#if checked}}checked{{/if}}>
+    <span>{{label}}</span>
+  </label>
+  {{/each}}
+</div>
+{{/inline}}
+<div class="sc-sockets-gem-event-step sc-sockets-gem-grant">
+
+  <div class="sc-sockets-gem-event-step__step-errors" data-step-errors role="alert">{{#each stepErrors}}<p class="sc-sockets-gem-event-step__error">{{this}}</p>{{/each}}</div>
+  {{#each stepWarnings}}<p class="sc-sockets-gem-event-step__warning"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> {{this}}</p>{{/each}}
+
+  {{#if isPool}}
+  <section class="sc-sockets-gem-grant__pool" aria-labelledby="sc-gem-grant-pool">
+    <header class="sc-sockets-gem-grant__heading">
+      <h4 id="sc-gem-grant-pool">{{pool.label}}</h4>
+      <span class="sc-sockets-gem-grant__help" tabindex="0" aria-label="{{pool.hint}}" data-tooltip="{{pool.hint}}">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        <span class="sc-sockets-gem-grant__note" aria-hidden="true">{{pool.hint}}</span>
+      </span>
+    </header>
+    {{#if pool.empty}}<p class="sc-sockets-gem-event-step__static">{{pool.empty}}</p>{{/if}}
+    <ul class="sc-sockets-gem-grant__rows">
+      {{#each pool.effects}}{{> poolRow labels=../pool.labels}}{{/each}}
+      {{#each pool.activities}}{{> poolRow labels=../pool.labels}}{{/each}}
+    </ul>
+    <p class="sc-sockets-gem-event-step__error" data-error-for="options" {{#unless pool.error}}hidden{{/unless}}>{{pool.error}}</p>
+  </section>
+
+  <section class="sc-sockets-gem-grant__settings">
+    <div class="sc-sockets-gem-grant__field">
+      <label for="sc-gem-event-count">{{pool.count.label}}</label>
+      <div class="sc-sockets-gem-grant__control sc-sockets-gem-grant__stepper">
+        <button type="button" class="sc-sockets-gem-event-step__icon-button" data-action="countDown"
+                aria-label="{{pool.count.fewer}}" data-tooltip="{{pool.count.fewer}}" {{#unless pool.count.canDecrease}}disabled{{/unless}}>
+          <i class="fa-solid fa-minus" aria-hidden="true"></i>
+        </button>
+        <input type="number" id="sc-gem-event-count" name="count" value="{{pool.count.value}}" min="1" step="1"
+               {{#if pool.count.error}}aria-invalid="true"{{/if}}>
+        <button type="button" class="sc-sockets-gem-event-step__icon-button" data-action="countUp"
+                aria-label="{{pool.count.more}}" data-tooltip="{{pool.count.more}}" {{#unless pool.count.canIncrease}}disabled{{/unless}}>
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        </button>
+        <span class="sc-sockets-gem-grant__of">{{pool.count.of}}</span>
+      </div>
+      <p class="sc-sockets-gem-event-step__error" data-error-for="count" {{#unless pool.count.error}}hidden{{/unless}}>{{pool.count.error}}</p>
+      {{#if pool.count.all}}<p class="sc-sockets-gem-grant__hint">{{pool.count.all}}</p>{{/if}}
+    </div>
+
+    <div class="sc-sockets-gem-grant__field">
+      <span class="sc-sockets-gem-grant__field-label" aria-hidden="true">{{pool.mode.label}}</span>
+      <div class="sc-sockets-gem-grant__control">{{> segments pool.mode name="mode"}}</div>
+      {{#if pool.mode.hint}}<p class="sc-sockets-gem-grant__hint">{{pool.mode.hint}}</p>{{/if}}
+    </div>
+
+    <div class="sc-sockets-gem-grant__field">
+      <label for="sc-gem-event-question">{{pool.question.label}}</label>
+      <div class="sc-sockets-gem-grant__control">
+        <input type="text" id="sc-gem-event-question" name="question" value="{{pool.question.value}}"
+               placeholder="{{pool.question.placeholder}}" aria-describedby="sc-gem-event-question-hint"
+               {{#if pool.question.error}}aria-invalid="true"{{/if}}>
+      </div>
+      <p class="sc-sockets-gem-grant__hint" id="sc-gem-event-question-hint">{{pool.question.hint}}</p>
+      <p class="sc-sockets-gem-event-step__error" data-error-for="question" {{#unless pool.question.error}}hidden{{/unless}}>{{pool.question.error}}</p>
+    </div>
+
+    {{#if pool.permanence}}
+    <div class="sc-sockets-gem-grant__field">
+      <span class="sc-sockets-gem-grant__field-label" aria-hidden="true">{{pool.permanence.label}}</span>
+      <div class="sc-sockets-gem-grant__control">{{> segments pool.permanence name="permanence"}}</div>
+      {{#if pool.permanence.hint}}<p class="sc-sockets-gem-grant__hint is-note">{{pool.permanence.hint}}</p>{{/if}}
+    </div>
+    {{/if}}
+
+    {{#if pool.duration}}
+    <div class="sc-sockets-gem-grant__field">
+      <span class="sc-sockets-gem-grant__field-label" aria-hidden="true">{{pool.duration.label}}</span>
+      <div class="sc-sockets-gem-grant__control">{{> segments pool.duration name="duration.type"}}</div>
+    </div>
+    {{#if pool.duration.isRounds}}
+    <div class="sc-sockets-gem-grant__field">
+      <label for="sc-gem-event-rounds">{{pool.duration.options.[2].label}}</label>
+      <div class="sc-sockets-gem-grant__control sc-sockets-gem-grant__stepper">
+        <button type="button" class="sc-sockets-gem-event-step__icon-button" data-action="roundsDown"
+                aria-label="{{pool.duration.fewer}}" data-tooltip="{{pool.duration.fewer}}" {{#unless pool.duration.canDecrease}}disabled{{/unless}}>
+          <i class="fa-solid fa-minus" aria-hidden="true"></i>
+        </button>
+        <input type="number" id="sc-gem-event-rounds" name="duration.rounds" value="{{pool.duration.rounds}}" min="1" step="1"
+               {{#if pool.duration.roundsError}}aria-invalid="true"{{/if}}>
+        <button type="button" class="sc-sockets-gem-event-step__icon-button" data-action="roundsUp"
+                aria-label="{{pool.duration.more}}" data-tooltip="{{pool.duration.more}}">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        </button>
+      </div>
+      <p class="sc-sockets-gem-event-step__error" data-error-for="duration.rounds" {{#unless pool.duration.roundsError}}hidden{{/unless}}>{{pool.duration.roundsError}}</p>
+      <p class="sc-sockets-gem-grant__hint">{{pool.duration.roundsHint}}</p>
+    </div>
+    {{/if}}
+    {{/if}}
+  </section>
+  {{#if pool.info}}<p class="sc-sockets-gem-event-step__note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{pool.info}}</p>{{/if}}
+  {{/if}}
+
+  <footer class="sc-sockets-gem-event-step__footer">
+    <button type="button" data-action="cancel">{{labels.cancel}}</button>
+    <button type="submit" class="is-primary" data-step-apply {{#if applyDisabled}}disabled{{/if}}><i class="fa-solid fa-check" aria-hidden="true"></i> {{labels.apply}}</button>
+  </footer>
+</div>

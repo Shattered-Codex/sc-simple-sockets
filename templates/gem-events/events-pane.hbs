@@ -1,0 +1,79 @@
+{{!--
+  Gem automations pane (+Details › Events). Context: buildGemEventsPaneContext()
+  in scripts/core/ui/gemEventsPaneContext.js. Bound by GemEventsPaneUI.
+  Layout follows SC Resources' automations: a list of cards, each an event,
+  a condition and its consequences in order.
+--}}
+{{#if visible}}
+<div class="sc-sockets-gem-events{{#if canEdit}} is-editable{{else}} is-read-only{{/if}}" data-sc-sockets="gem-events">
+
+  {{#if locked}}
+  <div class="sc-sockets-gem-events__banner is-locked" role="note">
+    <i class="fa-solid fa-lock" aria-hidden="true"></i>
+    <span>{{locked.text}}</span>
+  </div>
+  {{/if}}
+
+  {{#if permanent}}
+  <div class="sc-sockets-gem-events__banner is-permanent" role="note">
+    <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
+    <span>{{permanent.text}}</span>
+  </div>
+  {{/if}}
+
+  {{#if banner}}
+  <div class="sc-sockets-gem-events__banner is-error" role="alert">
+    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+    <span>{{banner.text}}</span>
+  </div>
+  {{/if}}
+
+  {{#if header}}
+  <header class="sc-sockets-gem-events__head">
+    <h4 class="sc-sockets-gem-events__head-title">{{header.title}}</h4>
+    {{!-- The pointer gets Foundry's tooltip; the keyboard gets the same text in a note shown on focus
+         (Foundry's tooltips follow the pointer only). Pure CSS: nothing global to open or close. --}}
+    <span class="sc-sockets-gem-events__help">
+      <i class="fa-solid fa-circle-info sc-sockets-gem-events__info" tabindex="0" role="img"
+         aria-label="{{header.info}}" data-tooltip="{{header.info}}"></i>
+      <span class="sc-sockets-gem-events__help-note" aria-hidden="true">{{header.info}}</span>
+    </span>
+    <button type="button" class="sc-sockets-gem-events__button" data-gem-event-action="addAutomation"
+            {{#if header.add.disabled}}disabled data-tooltip="{{header.add.hint}}"{{/if}}>
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> {{header.add.label}}
+    </button>
+  </header>
+  {{/if}}
+
+  {{#if empty}}
+  <p class="sc-sockets-gem-events__empty">{{empty.text}}</p>
+  {{/if}}
+
+  {{#if active}}
+  <section class="sc-sockets-gem-events__active">
+    <h4 class="sc-sockets-gem-events__group-title">{{active.title}}</h4>
+    {{#if active.chips.length}}
+    <ul class="sc-sockets-gem-events__chips">
+      {{#each active.chips}}
+      <li class="sc-sockets-gem-events__chip is-{{tone}}"{{#if title}} data-tooltip="{{title}}"{{/if}}>{{label}}</li>
+      {{/each}}
+    </ul>
+    {{/if}}
+    {{#if active.askAgain}}
+    {{!-- always-interactive: dnd5e disables buttons on sheets it does not consider editable,
+         and a gem opened from a socket is one of them. --}}
+    <button type="button" class="sc-sockets-gem-events__button interface-only always-interactive" data-gem-event-action="askAgain"
+            data-tooltip="{{active.askAgain.hint}}">{{active.askAgain.label}}</button>
+    {{/if}}
+  </section>
+  {{/if}}
+
+  {{#if hasAutomations}}
+  <ol class="sc-sockets-gem-events__automations">
+    {{#each automations}}
+    {{> "modules/sc-simple-sockets/templates/gem-events/events-pane-automation.hbs" this labels=../labels}}
+    {{/each}}
+  </ol>
+  {{/if}}
+</div>
+{{/if}}

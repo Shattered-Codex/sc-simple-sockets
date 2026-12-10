@@ -15,7 +15,11 @@ export class SocketSlot {
     };
   }
 
-  static fillFromGem(prev, gemItem, gemSnap, slotIndex) {
+  /**
+   * `eventState` is the gem events' per-socketing state (`_gemEvents`) and
+   * `eventMarker` the gem's sub-events (`_gemEventsOn`), when it has them.
+   */
+  static fillFromGem(prev, gemItem, gemSnap, slotIndex, eventState = null, eventMarker = null) {
     const slotConfig = getSlotConfig(prev);
     // dnd5e's prepared document name may be the unidentified alias, even for a
     // GM. The snapshot comes from source data and retains the real identity.
@@ -24,8 +28,10 @@ export class SocketSlot {
     const name = source?.name || identity.name;
     const img = source?.img || identity.img;
 
+    // The previous gem's event state and marker never carry over.
+    const { _gemEvents: _previousGemEvents, _gemEventsOn: _previousMarker, ...base } = prev ?? this.makeDefault();
     return {
-      ...(prev ?? this.makeDefault()),
+      ...base,
       slotConfig,
       gem: {
         name,
@@ -39,7 +45,9 @@ export class SocketSlot {
       // inspected-gem sheets) validate against it so replacing or reordering
       // same-named gems cannot make them hit another instance.
       _gemInstanceId: foundry?.utils?.randomID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      _slot: slotIndex
+      _slot: slotIndex,
+      ...(eventState ? { _gemEvents: eventState } : {}),
+      ...(eventMarker ? { _gemEventsOn: eventMarker } : {})
     };
   }
 

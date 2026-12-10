@@ -5,6 +5,7 @@ import { DamageRollLayoutAdapterRegistry } from "../ui/damage-roll-layout/Damage
 import { TidyIntegration } from "../integration/TidyIntegration.js";
 import { GemCheckService } from "../services/GemCheckService.js";
 import { GemConcealmentService } from "../../domain/gems/GemConcealmentService.js";
+import { UiThemeService } from "../ui/UiThemeService.js";
 
 /**
  * Registers all game settings and menus for the module.
@@ -34,11 +35,14 @@ export class ModuleSettingsRegistrar {
     this.#registerMaxSockets();
     this.#registerDeleteOnRemoval();
     this.#registerConcealUnidentifiedGems();
+    this.#registerGemEventsPlayerVisibility();
+    this.#registerGemEventScriptSettings();
     this.#registerGemRemovalCheckSettings();
     this.#registerGemRollLayoutSetting();
     this.#registerGemFormulaLayoutSettings();
     this.#registerGemBadgesFavoritesSetting();
     this.#registerSocketTabLayoutSetting();
+    this.#registerUiThemeSetting();
     this.#registerEnableSocketTabForAllItems();
     this.#registerLootSubtypeDataSettings();
     this.#registerSupportCardSettings();
@@ -198,8 +202,25 @@ export class ModuleSettingsRegistrar {
       scope: "world",
       config: false,
       type: Number,
-      default: 6
+      default: ModuleSettings.DEFAULT_MAX_SOCKETS,
+      // Sockets tabs show the inherited limit, so they follow the global too.
+      onChange: () => ModuleSettings.refreshOpenSheets({ item: true, actor: false })
     });
+
+    // Per type and per subtype limits. Empty by default, so every item keeps
+    // the global limit until a GM sets a more specific one.
+    for (const key of [
+      ModuleSettings.SETTING_ITEM_TYPE_MAX_SOCKETS,
+      ModuleSettings.SETTING_ITEM_SUBTYPE_MAX_SOCKETS
+    ]) {
+      game.settings.register(Constants.MODULE_ID, key, {
+        scope: "world",
+        config: false,
+        type: Object,
+        default: {},
+        onChange: () => ModuleSettings.refreshOpenSheets({ item: true, actor: false })
+      });
+    }
   }
 
   #registerDeleteOnRemoval() {
@@ -226,6 +247,44 @@ export class ModuleSettingsRegistrar {
         GemConcealmentService.refreshPreparedContent();
         ModuleSettings.refreshOpenSheets({ item: true, actor: true });
       }
+    });
+  }
+
+  /** Players do not see gem events by default, so existing worlds keep today's sheets. */
+  #registerGemEventsPlayerVisibility() {
+    game.settings.register(Constants.MODULE_ID, ModuleSettings.SETTING_GEM_EVENTS_PLAYER_VISIBILITY, {
+      scope: "world",
+      config: false,
+      type: String,
+      choices: {
+        [ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN]: ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN,
+        [ModuleSettings.GEM_EVENTS_PLAYER_READONLY]: ModuleSettings.GEM_EVENTS_PLAYER_READONLY
+      },
+      default: ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN,
+      onChange: () => ModuleSettings.refreshOpenSheets({ item: true, actor: false })
+    });
+  }
+
+  /**
+   * A gem automation's own macro runs only as a GM approved its exact text,
+   * by default: a world that writes none sees no change. The approvals are
+   * a world list only the GM writes (GemEventScriptTrust).
+   */
+  #registerGemEventScriptSettings() {
+    game.settings.register(Constants.MODULE_ID, ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE, {
+      scope: "world",
+      config: false,
+      type: String,
+      choices: Object.fromEntries(ModuleSettings.GEM_EVENT_SCRIPT_MODES.map((mode) => [mode, mode])),
+      default: ModuleSettings.DEFAULT_GEM_EVENT_SCRIPT_MODE,
+      onChange: () => ModuleSettings.refreshOpenSheets({ item: true, actor: false })
+    });
+    game.settings.register(Constants.MODULE_ID, ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS, {
+      scope: "world",
+      config: false,
+      type: Array,
+      default: [],
+      onChange: () => ModuleSettings.refreshOpenSheets({ item: true, actor: false })
     });
   }
 
@@ -382,6 +441,19 @@ export class ModuleSettingsRegistrar {
         () => ModuleSettings.refreshOpenSheets({ item: true, actor: false }),
         150
       )
+    });
+  }
+
+  #registerUiThemeSetting() {
+    game.settings.register(Constants.MODULE_ID, ModuleSettings.SETTING_UI_THEME, {
+      name: Constants.localize("SCSockets.Settings.UiTheme.Name", "Window theme"),
+      hint: Constants.localize("SCSockets.Settings.UiTheme.Hint", "The look of this module's windows, for everyone in the world."),
+      scope: "world",
+      config: false,
+      type: String,
+      choices: Object.fromEntries(ModuleSettings.getUiThemeChoices().map((choice) => [choice.value, choice.label])),
+      default: ModuleSettings.UI_THEME_DEFAULT,
+      onChange: (value) => UiThemeService.apply(value)
     });
   }
 

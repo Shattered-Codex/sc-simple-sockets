@@ -9,9 +9,11 @@ export class SocketStore {
     return foundry.utils.duplicate(slots);
   }
 
-  static async setSlots(item, slots, options = {}) {
+  /** `extraUpdateData` is written in the same update, e.g. data tied to slot indexes. */
+  static async setSlots(item, slots, options = {}, extraUpdateData = {}) {
     const normalizedSlots = ItemResolver.normalizeSocketSlots(foundry.utils.deepClone(slots ?? []));
     return HostItemUpdateService.update(item, {
+      ...extraUpdateData,
       [`flags.${Constants.MODULE_ID}.${Constants.FLAGS.sockets}`]: normalizedSlots
     }, options);
   }
@@ -22,11 +24,11 @@ export class SocketStore {
     return this.setSlots(item, slots, options);
   }
 
-  static async removeSlot(item, idx, options = {}) {
+  static async removeSlot(item, idx, options = {}, extraUpdateData = {}) {
     const slots = this.getSlots(item);
     if (idx >= 0 && idx < slots.length) {
       slots.splice(idx, 1);
-      return this.setSlots(item, slots, options);
+      return this.setSlots(item, slots, options, extraUpdateData);
     }
   }
 

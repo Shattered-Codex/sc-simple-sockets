@@ -10,8 +10,22 @@
 # packs/**/*.old
 # packs/**/*.bak
 
+# AI assistant files (instructions, skills, local agent state)
 AGENTS.md
 agents.md
+CLAUDE.md
+claude.md
+CLAUDE.local.md
+GEMINI.md
+gemini.md
+SKILL.md
+skill.md
+SKILLS.md
+skills.md
+.agents/
 .claude/
+.codex/
+.gemini/
+.cursor/
 .vscode/
 node_modules/

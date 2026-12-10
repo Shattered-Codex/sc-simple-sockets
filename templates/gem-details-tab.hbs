@@ -25,6 +25,15 @@
               <span class="sc-sockets-gem-pill-count">{{details.panes.tags.count}}</span>
             {{/if}}
           </button>
+          {{#if @root.gemEvents.visible}}
+          {{!-- Gem events (#67): Events pane, hidden when this user may not see it. --}}
+          <button type="button" class="sc-sockets-gem-pill interface-only always-interactive" role="tab" aria-selected="false" data-action="showGemPane" data-pane="events">
+            <span class="sc-sockets-gem-pill-label">{{@root.gemEvents.pill.label}}</span>
+            {{#if @root.gemEvents.pill.showDot}}
+              <span class="sc-sockets-gem-pill-dot{{#if @root.gemEvents.pill.isError}} is-error{{/if}}" data-tooltip="{{@root.gemEvents.pill.dotLabel}}" aria-label="{{@root.gemEvents.pill.dotLabel}}"></span>
+            {{/if}}
+          </button>
+          {{/if}}
         </nav>
 
         <div class="sc-sockets-gem-pane" role="tabpanel" data-sc-sockets-pane="combat">
@@ -396,6 +405,11 @@
           </legend>
           <string-tags name="{{details.tags.name}}" value="{{details.tags.value}}"></string-tags>
         </fieldset>
+        {{#if @root.gemEvents.visible}}
+        <div class="sc-sockets-gem-pane sc-sockets-gem-events-pane" role="tabpanel" data-sc-sockets-pane="events" hidden>
+          {{> "modules/sc-simple-sockets/templates/gem-events/events-pane.hbs" @root.gemEvents}}
+        </div>
+        {{/if}}
     </div>
   {{/if}}
 </section>

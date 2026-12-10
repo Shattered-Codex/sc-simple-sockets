@@ -998,3 +998,58 @@
 .sc-sockets-tidy-editor--solo {
   margin-top: 0.75rem;
 }
+
+/*
+ * GM-only socket limit in the Sockets tab header: "count / [limit]". The
+ * field is empty while the item inherits; its placeholder is the inherited
+ * limit, shown quieter than a value the GM typed.
+ */
+.sc-sockets-header .item-controls.socket-controls,
+.sc-sockets-tidy .tidy-table-header-cell.tidy-table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.sc-sockets-limit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  font-size: var(--font-size-12, 0.75rem);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.sc-sockets-limit__count {
+  color: var(--color-text-secondary, var(--color-text-light-6, inherit));
+}
+
+.sc-sockets-limit.is-at-limit .sc-sockets-limit__count {
+  color: var(--color-warm-2, var(--color-level-warning, #d09b3c));
+  font-weight: 600;
+}
+
+.sc-sockets-view input.sc-sockets-limit__input,
+.sc-sockets-tidy input.sc-sockets-limit__input {
+  width: 3.25rem;
+  height: 1.5rem;
+  min-height: 0;
+  padding: 0 0.25rem;
+  text-align: center;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-sockets-limit__input::placeholder {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+.sc-sockets-limit.has-override .sc-sockets-limit__input {
+  font-weight: 600;
+}

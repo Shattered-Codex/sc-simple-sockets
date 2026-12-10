@@ -1,5 +1,161 @@
 {
   "SCSockets": {
+    "GemEventRuntime": {
+      "Sentence": {
+        "GrantPlayer": "The player picks {count} of {total}",
+        "GrantRandom": "Draws {count} of {total}",
+        "GrantAll": "Grants all {total}",
+        "Regrant": "The player may swap {count} of {total}",
+        "RegrantRandom": "Draws again {count} of {total}",
+        "RegrantPermanent": "Does not swap (permanent grant)",
+        "TempGrant": "The player picks {count} of {total} for {duration}",
+        "TempGrantRandom": "Draws {count} of {total} for {duration}",
+        "TempGrantAll": "Grants all {total} for {duration}",
+        "Message": "Chat: “{text}”",
+        "EffectNone": "Applies an effect (none set yet)",
+        "RemoveEffect": "Removes {name} from the bearer",
+        "RemoveEffectOwn": "Removes the effects this gem applied",
+        "RemoveEffectOf": "Removes {name}, applied by this gem",
+        "Status": "Applies the {name} condition",
+        "RemoveStatus": "Removes the {name} condition",
+        "Activity": "Uses {name}",
+        "ActivityFree": "Uses {name} without paying its costs",
+        "Event": "Fires the SC Resources event {name}",
+        "Macro": "Runs the macro {name}",
+        "MacroScript": "Runs its own macro",
+        "Damage": "Deals {formula} {type} damage",
+        "Healing": "Heals {formula} hit points",
+        "TempHp": "Grants {formula} temporary hit points",
+        "ResourceAdd": "Adds {formula} to {resource}",
+        "ResourceSubtract": "Subtracts {formula} from {resource}",
+        "ResourceSet": "Sets {resource} to {formula}",
+        "UnknownConsequence": "Unknown consequence",
+        "EffectGem": "Applies {name} through the host item while the gem is socketed",
+        "EffectActor": "Applies {name} to the bearer for the effect's own duration"
+      },
+      "Reader": {
+        "GrantPlayer": "You pick {count} of {total}",
+        "GrantRandom": "{count} of {total} are drawn for you",
+        "GrantAll": "You get all {total}",
+        "Regrant": "You may swap {count} of {total}",
+        "RegrantRandom": "{count} of {total} are drawn again",
+        "TempGrant": "You pick {count} of {total} for {duration}",
+        "TempGrantRandom": "{count} of {total} are drawn for {duration}",
+        "Message": "A chat message announces it"
+      },
+      "Duration": {
+        "Rounds": "{rounds} rounds",
+        "Round": "1 round",
+        "untilShortRest": "until the next short rest",
+        "untilLongRest": "until the next long rest"
+      },
+      "Result": {
+        "ChosenBy": "Chosen by {user}: {names}",
+        "YouChose": "You chose {names}",
+        "Drawn": "Drawn: {names}",
+        "Fixed": "Kept for good: {names}",
+        "LastSwap": "swapped to {names}",
+        "LastGranted": "granted {names}"
+      },
+      "Unavailable": {
+        "missing": "No longer on this gem",
+        "notPassive": "Used by an activity",
+        "incompatible": "Not available on this item",
+        "temporary": "Active as temporary",
+        "granted": "Already granted"
+      },
+      "Option": {
+        "Placeholder": "Option {n}"
+      },
+      "Granted": {
+        "Hidden": "Hidden grant"
+      },
+      "Condition": {
+        "HostEquipped": "Only if the host item is equipped",
+        "Unknown": "Unknown condition"
+      },
+      "Toast": {
+        "Waiting": "Waiting for {user} to choose for {gem}…",
+        "Cancelled": "Insertion cancelled. {gem} stays in {actor}'s inventory.",
+        "CancelledReplace": "Insertion cancelled. {gem} stays in the socket.",
+        "Timeout": "{user} did not answer in time. Insertion cancelled; {gem} stays in {actor}'s inventory.",
+        "Skipped": "{gem} was inserted, but its Inserted steps were skipped: they need the GM's attention.",
+        "Unavailable": "{gem} was inserted into {item}, but not enough of its grants can take effect there: nothing was granted.",
+        "GrantNotApplied": "{gem} was not inserted: one of its grants could not be created on {item}.",
+        "Changed": "The gem's events changed while the choice was open. Nothing was inserted; try again.",
+        "AskAgainCancelled": "The choice was not changed.",
+        "AskAgainTimeout": "{user} did not answer in time. The choice was not changed.",
+        "SourceHidden": "{user} cannot open {gem} (it comes from a compendium they cannot see). Choose for them.",
+        "Expired": "{granted} from {gem} wore off.",
+        "SkippedOutOfCombat": "{gem}: {event} grants nothing out of combat.",
+        "ConsequenceSkipped": "{gem}: a consequence of {event} was skipped: {reason}."
+      },
+      "Chat": {
+        "Inserted": "Gem event · Inserted",
+        "Extracted": "Gem event · Extracted",
+        "ShortRest": "Gem event · Short rest",
+        "LongRest": "Gem event · Long rest",
+        "SubEvent": "Gem event · {event}"
+      },
+      "Catalog": {
+        "shortRest": "Short rest",
+        "shortRestHint": "The bearer finishes a short rest.",
+        "longRest": "Long rest",
+        "longRestHint": "The bearer finishes a long rest.",
+        "damageTaken": "Takes damage",
+        "damageTakenHint": "The bearer loses hit points. {amount} is the damage taken.",
+        "healed": "Is healed",
+        "healedHint": "The bearer regains hit points. {amount} is the healing received.",
+        "droppedToZero": "Drops to 0 hit points",
+        "droppedToZeroHint": "The bearer falls to 0 hit points. {amount} is the hit points it had before.",
+        "turnStart": "Starts its turn",
+        "turnStartHint": "Coming soon.",
+        "turnEnd": "Ends its turn",
+        "turnEndHint": "Coming soon.",
+        "inserted": "Inserted",
+        "insertedHint": "The gem goes into a socket.",
+        "extracted": "Extracted",
+        "extractedHint": "The gem leaves its socket."
+      },
+      "Limit": {
+        "every": "Every time",
+        "oncePerRound": "Once per round",
+        "oncePerTurn": "Once per turn"
+      },
+      "Refusal": {
+        "PermissionDenied": "Only a GM can edit gem events.",
+        "SocketedCopy": "This gem is socketed. Extract it to edit its events.",
+        "SlotChanged": "The socket changed meanwhile. Open the gem again.",
+        "ChoiceNotAllowed": "Only a GM or the item's owner can answer a gem event choice in advance.",
+        "GrantUnavailable": "Not enough of this gem's options can take effect on {item}. Nothing changed.",
+        "InvalidConsequence": "This consequence has problems. Fix them before saving.",
+        "ConsequenceMissing": "That consequence is no longer on this gem.",
+        "AutomationMissing": "That automation is no longer on this gem.",
+        "Limit": "This gem already has the most it can hold ({max}).",
+        "ScriptNotApproved": "The script could not be approved.",
+        "NotDecided": "This gem has no choice to undo.",
+        "NotSaved": "The gem was not saved. Nothing changed."
+      },
+      "Skipped": {
+        "noActor": "the host item is not on an actor",
+        "needsScResources": "SC Resources is not active",
+        "scResourcesApiMissing": "this SC Resources version cannot do it",
+        "scriptBlocked": "its own macro is not approved, or scripts are off",
+        "macroNotGm": "the macro must exist and be authored by a GM",
+        "macroNotOnHp": "macros do not run on hit point events",
+        "activityNotFound": "the activity is not on this actor",
+        "gemGone": "the gem left its socket",
+        "formula": "the formula could not be rolled",
+        "unknown": "it could not be done",
+        "effectGemOnExtracted": "an effect on the gem cannot start when the gem is extracted",
+        "effectGemType": "an enchantment cannot be applied through the gem; choose On the character",
+        "effectGemLevels": "a condition with levels cannot be applied through the gem; choose On the character"
+      },
+      "Detail": {
+        "TargetGem": "While the gem is socketed",
+        "TargetActor": "For the effect's own duration"
+      }
+    },
     "TabLabel": "Sockets",
     "ColumnSlot": "Slot",
     "ActionAdd": "Add",
@@ -18,6 +174,7 @@
       "CannotOpenGem": "Could not open the gem item.",
       "SocketGemChanged": "The socketed gem changed since this sheet was opened. Close it and open the gem again.",
       "MaxReached": "Maximum number of sockets reached.",
+      "MaxReachedLimit": "Maximum number of sockets reached ({max}).",
       "EditPermissionDenied": "You do not have permission to modify sockets on this item.",
       "RemoveGemPermissionDenied": "You do not have permission to remove the gem already in this socket.",
       "GemRequiresSocket": "This gem must be socketed before it can be used.",
@@ -150,6 +307,505 @@
       "Tags": {
         "Label": "Gem Tags",
         "Tooltip": "Add stable identifiers for this gem. Tags are converted to lowercase; spaces and accents are normalized. Socket conditions can check them with gemTags or hasGemTag(tag). Example: return hasGemTag(\"poison\");"
+      }
+    },
+    "GemEvents": {
+      "Pane": "Events",
+      "Pill": {
+        "Configured": "This gem has events",
+        "Problems": "A gem event has a problem"
+      },
+      "Empty": {
+        "Hint": "No automations yet: the gem works as it does today."
+      },
+      "Condition": {
+        "Always": "Always",
+        "HostEquipped": "Only if the host item is equipped",
+        "Unknown": "Unknown condition “{type}”",
+        "Invalid": "Invalid condition"
+      },
+      "Problems": {
+        "Many": "{count} problems. Until they are fixed, the events with problems are skipped. The gem itself still goes in and works.",
+        "One": "1 problem. Until it is fixed, the event with the problem is skipped. The gem itself still goes in and works."
+      },
+      "Ran": "Ran",
+      "SkippedCondition": "Skipped: host not equipped",
+      "Skipped": {
+        "Invalid": "Skipped: had problems",
+        "Disabled": "Skipped: event was off",
+        "Unavailable": "Skipped: unavailable on this item"
+      },
+      "Socketed": {
+        "Locked": "This gem is socketed in {item}. Extract it to edit its events."
+      },
+      "AskAgain": {
+        "Label": "Ask again",
+        "Hint": "Asks the owner again, or rolls again. Cancelling keeps the current grant."
+      },
+      "Band": {
+        "Unavailable": "{name} · unavailable here",
+        "Temporary": "{name} · {left}",
+        "TemporaryFrom": "Temporary, from {event}"
+      },
+      "Temp": {
+        "Left": {
+          "Round": "1 round left",
+          "Rounds": "{n} rounds left",
+          "UntilShortRest": "until the next short rest",
+          "UntilLongRest": "until the next long rest"
+        },
+        "Info": "A temporary grant is extra: it never changes the main grant or a permanent record, and never duplicates something already granted."
+      },
+      "Permanent": {
+        "Gm": "Permanent: this gem grants {granted}. {decided}. It no longer asks or rolls, in any item.",
+        "ChosenBy": "Chosen by {name} on {date}",
+        "ChosenByNoDate": "Chosen by {name}",
+        "Chosen": "Chosen on {date}",
+        "ChosenNoDate": "Chosen",
+        "Rolled": "Rolled on {date}",
+        "RolledNoDate": "Rolled",
+        "All": "Granted all on {date}",
+        "AllNoDate": "Granted all",
+        "Player": "This gem always grants {granted}. Ask the GM if it should change.",
+        "Missing": "{name} (no longer on the gem)"
+      },
+      "Dialog": {
+        "GrantTitle": "{kind} · {event}",
+        "Apply": "Apply",
+        "Cancel": "Cancel",
+        "NotSaved": "The grant was not saved. Your changes are still in the dialog."
+      },
+      "Field": {
+        "Question": {
+          "Label": "Question",
+          "Hint": "Shown on the prompt. Empty: “Choose N”."
+        },
+        "Pool": {
+          "Label": "Pool",
+          "Hint": "Only what is granted applies while socketed; the rest of the pool stays inactive. Effects and activities outside the pool keep working as today.",
+          "Effects": "Passive effects",
+          "Activities": "Activities",
+          "Empty": "This gem has no passive effects or activities.",
+          "Missing": "missing"
+        },
+        "OptionLabel": "Label on the prompt (empty: its name)",
+        "Count": {
+          "Label": "Grants",
+          "Of": "of {total} selected",
+          "All": "Same as the total: grants all, no prompt and no roll.",
+          "Fewer": "Grant fewer",
+          "More": "Grant more"
+        },
+        "Mode": {
+          "Label": "Decided by",
+          "player": "The player chooses",
+          "random": "Random roll",
+          "RandomHint": "A roll posts nothing by itself: add a chat step with {granted} to announce it."
+        },
+        "Permanence": {
+          "Label": "Lasts",
+          "untilExtracted": "Until extracted",
+          "permanent": "Permanent",
+          "Hint": "Permanent: the first result is written on the gem and not asked or rolled again, in any item. Rests do not change it; only the GM's Ask again can."
+        },
+        "Duration": "Lasts",
+        "Visibility": {
+          "Label": "Visible to",
+          "Everyone": "Everyone",
+          "Gm": "GM only",
+          "Owner": "Owner and GM"
+        },
+        "Tokens": "Available: {tokens}"
+      },
+      "Lasts": {
+        "UntilShortRest": "Until the next short rest",
+        "UntilLongRest": "Until the next long rest",
+        "Rounds": {
+          "Label": "Rounds",
+          "Hint": "Ends after {rounds} rounds of combat, on extraction, or right away out of combat. A long rest also ends “until the next short rest”.",
+          "Fewer": "Fewer rounds",
+          "More": "More rounds",
+          "Value": "{rounds} rounds"
+        }
+      },
+      "Setting": {
+        "Section": "Gem events",
+        "Name": "Gem events for players",
+        "Hint": "Whether players see the Events pane in a gem's +Details. Only the GM edits gem events.",
+        "Hidden": "Hidden from players",
+        "HiddenHint": "Players don't see the Events pane. Default.",
+        "ReadOnly": "Read-only for players",
+        "ReadOnlyHint": "Players see the events and the choice they made, without editing.",
+        "NotSaved": "“Gem events for players” was not saved. Only a GM can change it.",
+        "ScriptName": "Macros of their own in gem automations",
+        "ScriptHint": "A Run macro consequence can keep JavaScript of its own. It runs with full access to the game, so by default only a text a GM saved or approved runs.",
+        "Script": {
+          "approved": "Only macros a GM saved or approved",
+          "approvedHint": "A macro a GM wrote, saved or approved runs; any other text waits for a GM. Default.",
+          "all": "Always approve: every macro runs",
+          "allHint": "Any macro written in a gem automation runs, with no approval.",
+          "off": "None",
+          "offHint": "No macro of its own runs. Macros named by UUID, made by a GM, still run."
+        },
+        "ScriptNotSaved": "“Macros of their own in gem automations” was not saved. Only a GM can change it."
+      },
+      "Prompt": {
+        "Inserting": "Inserting into {item} · {actor}",
+        "Socketed": "Socketed in {item} · {actor}",
+        "Replaces": "Replaces {gem}. Its extraction steps run first, then this gem's.",
+        "ChooseN": "Choose {count}",
+        "RestQuestion": "Change the grant?",
+        "TempHeading": "Choose {count} · lasts {duration}",
+        "RestTitle": "{gem} · {rest}",
+        "Counter": "{picked} of {count}",
+        "ChooseMore": "Choose {missing} more",
+        "InsertWith": "Insert with {granted}",
+        "ChangeTo": "Change to {granted}",
+        "ChangeToSelected": "Change to selected",
+        "Keep": "Keep {granted}",
+        "KeepCurrent": "Keep current",
+        "CurrentGrant": "the current grant",
+        "Take": "Take {granted}",
+        "Skip": "Skip",
+        "Current": "current",
+        "Cancel": "Cancel: don't insert",
+        "CancelReplace": "Cancel: keep {gem}",
+        "HiddenOption": "Option {n}",
+        "Kind": {
+          "effect": "effect",
+          "activity": "activity"
+        },
+        "ActiveAsTemporary": "Active as temporary",
+        "Context": {
+          "damageTaken": "{actor} took {amount} damage · {item}",
+          "healed": "{actor} regained {amount} hit points · {item}",
+          "droppedToZero": "{actor} dropped to 0 hit points · {item}"
+        },
+        "Note": "This lasts until the gem is extracted.",
+        "PermanentNote": "Your choice is written on the gem: it will not ask or roll again, in any item, unless the GM asks again.",
+        "RestNote": "Closing or running out of time keeps {granted}.",
+        "AskAgainNote": "The GM asks again. Closing or running out of time keeps {granted}.",
+        "TempNote": "Lasts {duration}, or until the gem is extracted. Closing or running out of time grants nothing.",
+        "TimedOut": "Time ran out for {gem}: nothing was changed."
+      },
+      "PoolMark": {
+        "Option": "Option",
+        "OptionTip": "Part of a choice. It goes to the item only if the player chooses it or the roll draws it. Choices: {events}.",
+        "Temporary": "{event} (temporary)",
+        "Whole": "{event}, all of the pool",
+        "Automatic": "Automatic",
+        "AutomaticChosenTip": "Given with the whole pool for good. It goes to the item whenever the item accepts it. The GM can ask for a new choice.",
+        "MixedTip": "Part of grants; it does not go on its own. It goes to the item when a grant gives it: by a choice or a roll, or with the whole pool where marked. Grants: {events}.",
+        "AutomaticTip": "Part of a grant that gives its whole pool, with no choice and no roll, when the item accepts all of it. Grants: {events}.",
+        "Chosen": "Chosen",
+        "ChosenTip": "Chosen for good. It goes to the item whenever the item accepts it. The GM can ask for a new choice.",
+        "Reserve": "In reserve",
+        "Undo": "Undo choice",
+        "UndoTitle": "Undo the permanent choice",
+        "UndoConfirm": "The reserve goes back to the gem and the next insertion asks again.",
+        "UndoFailed": "The choice was not undone: the gem still has it.",
+        "ReserveTip": "Left out by the permanent choice. They are kept with the gem and come back if the GM asks for a new choice."
+      },
+      "Validation": {
+        "grant-pool-empty": "Pick at least one effect or activity.",
+        "grant-count-invalid": "Grant between 1 and {max} (the number of options selected).",
+        "grant-option-missing": "No longer on this gem. Uncheck it or pick another.",
+        "grant-option-not-passive": "Used by an activity of this gem; it can't be granted on its own.",
+        "grant-option-duplicate": "Already in the list.",
+        "grant-option-id-empty": "This option lost its identifier. Remove it and add it again.",
+        "grant-option-id-duplicate": "This option lost its identifier. Remove it and add it again.",
+        "grant-duplicate": "This event already has a grant. Only one per gem.",
+        "regrant-duplicate": "This sub-event already re-picks the grants.",
+        "regrant-needs-grant": "There is no grant to re-pick: add a grant step to Inserted.",
+        "regrant-permanent": "This grant is permanent: rests will not change it. Only the GM's Ask again can.",
+        "subevent-duplicate": "This gem already reacts to {event}.",
+        "subevent-unknown": "Unknown sub-event “{event}”. Remove it or update the module.",
+        "temp-pool-empty": "Pick at least one effect or activity.",
+        "temp-count-invalid": "Grant between 1 and {max} (the number of options selected).",
+        "temp-option-missing": "No longer on this gem. Uncheck it or pick another.",
+        "temp-option-not-passive": "Used by an activity of this gem; it can't be granted on its own.",
+        "temp-option-duplicate": "Already in the list.",
+        "temp-option-id-empty": "This option lost its identifier. Remove it and add it again.",
+        "temp-option-id-duplicate": "This option lost its identifier. Remove it and add it again.",
+        "temp-duplicate": "This sub-event already has a temporary grant.",
+        "temp-rounds-invalid": "Lasts at least 1 round.",
+        "temp-overlaps-grant": "Also in the main grant: when it is already granted, it is skipped here.",
+        "token-unknown": "{token} is not a known value. Did you mean {suggestion}?",
+        "token-unknown-no-suggestion": "{token} is not a known value.",
+        "kind-not-allowed": "This kind of step does not work in this event.",
+        "condition-unknown": "Unknown condition “{type}”. Choose Always or Only if the host item is equipped.",
+        "condition-invalid": "The saved condition is not valid. Choose Always or Only if the host item is equipped.",
+        "effect-gem-type": "This effect can't go through the gem (an enchantment, or a condition with levels such as Exhaustion): choose On the character.",
+        "effect-gem-on-extracted": "“On the gem” does not work when the gem is extracted: it has already left the item. Choose “On the character”.",
+        "script-unapproved": "A GM must approve this macro before it runs: open it and save, or Approve.",
+        "script-disabled": "Macros of their own are off in this world: this one never runs. Change it in Configure Sockets › Permissions.",
+        "event-unknown": "Unknown event “{event}”. Choose another one, or update the module.",
+        "event-unavailable": "This event is not available yet. Choose another one.",
+        "consequence-limit": "Up to {max} consequences per automation.",
+        "grant-only-inserted": "A grant only works when the gem is inserted.",
+        "regrant-socketed-only": "Re-picking only works while the gem is socketed: after rests or hit point changes.",
+        "temp-not-extracted": "A temporary grant does not work when the gem is extracted.",
+        "temp-exists": "This automation already has a temporary grant.",
+        "effect-missing": "Create the effect, or drop one here.",
+        "status-unknown": "Unknown condition “{value}”: it may come from a module that is off.",
+        "activity-missing": "This activity is no longer on the gem.",
+        "activity-gone-on-extract": "When the gem is extracted, its activities have already left the item.",
+        "damage-formula-empty": "Enter an amount or a formula.",
+        "damage-type-unknown": "Unknown damage type “{value}”.",
+        "message-empty": "Write the message.",
+        "macro-missing": "Drop a macro, or write one.",
+        "macro-not-gm": "Only macros made by a GM run.",
+        "macro-not-on-hp": "Macros don't run on hit point events: a macro could start this automation again. Move it to another event.",
+        "needs-sc-resources": "Needs SC Resources: skipped while it is off.",
+        "sc-resources-api-missing": "This SC Resources version can't do this. Update it.",
+        "event-id-invalid": "Choose an SC Resources event.",
+        "resource-id-invalid": "Choose a resource."
+      },
+      "SubEvent": {
+        "Name": {
+          "shortRest": "Short rest",
+          "longRest": "Long rest",
+          "damageTaken": "Takes damage",
+          "healed": "Is healed",
+          "droppedToZero": "Drops to 0 hit points",
+          "turnStart": "Starts its turn",
+          "turnEnd": "Ends its turn"
+        }
+      },
+      "Automations": {
+        "Title": "Automations",
+        "Info": "Pick an event, then what happens, in order. Effects made here stay in the automation.",
+        "Add": "Add automation",
+        "Max": "Up to {max} automations per gem."
+      },
+      "Active": {
+        "Title": "Active here"
+      },
+      "Automation": {
+        "New": "New automation: choose an event",
+        "Edit": "Edit automation",
+        "Close": "Close",
+        "Remove": "Remove automation",
+        "Reorder": "Drag to reorder, or Alt+Up and Alt+Down",
+        "Enabled": "Enabled: {event}",
+        "When": "When",
+        "Event": "Event",
+        "ChooseEvent": "— Choose an event —",
+        "Limit": "Limit",
+        "Condition": "Condition",
+        "Consequences": "Consequences, in order",
+        "NoConsequences": "Nothing happens yet. Add a consequence below.",
+        "AddConsequence": "Add consequence",
+        "MaxConsequences": "Up to {max} consequences per automation.",
+        "Last": "Last: {result}",
+        "Off": "Off",
+        "HasErrors": "Skipped until fixed"
+      },
+      "Event": {
+        "Title": {
+          "inserted": "When inserted",
+          "extracted": "When extracted",
+          "shortRest": "After a short rest",
+          "longRest": "After a long rest",
+          "damageTaken": "When the bearer takes damage",
+          "healed": "When the bearer is healed",
+          "droppedToZero": "When the bearer drops to 0 hit points",
+          "turnStart": "When the bearer starts its turn",
+          "turnEnd": "When the bearer ends its turn"
+        },
+        "Name": {
+          "inserted": "Inserted",
+          "extracted": "Extracted",
+          "shortRest": "Short rest",
+          "longRest": "Long rest",
+          "damageTaken": "Takes damage",
+          "healed": "Is healed",
+          "droppedToZero": "Drops to 0 hit points",
+          "turnStart": "Starts its turn",
+          "turnEnd": "Ends its turn"
+        },
+        "Group": {
+          "socket": "Socket",
+          "rest": "Rest",
+          "hp": "Hit points",
+          "turn": "Turn"
+        },
+        "Soon": "{event} (coming soon)",
+        "Unknown": "Unknown event “{event}”"
+      },
+      "Limit": {
+        "every": "Every time",
+        "oncePerRound": "Once per round",
+        "oncePerTurn": "Once per turn"
+      },
+      "Chip": {
+        "IfEquipped": "If equipped",
+        "NoConsequences": "No consequences",
+        "Grant": "Grant {count} of {total}",
+        "Regrant": "Re-pick grant",
+        "TempGrant": "Temporary {count} of {total}",
+        "Remove": "Remove {name}",
+        "RemoveOwn": "Remove its effects",
+        "EffectMissing": "Effect not made yet",
+        "Fire": "Fire {name}",
+        "Message": "Chat message",
+        "Damage": "Damage {amount}",
+        "Heal": "Heal {amount}",
+        "Resource": {
+          "add": "+{amount} {resource}",
+          "subtract": "−{amount} {resource}",
+          "set": "{resource} = {amount}"
+        },
+        "Effect": {
+          "gem": "{name} · on the gem",
+          "actor": "{name} · on the character"
+        }
+      },
+      "Consequence": {
+        "Type": {
+          "grant": "Grant from the gem",
+          "regrant": "Re-pick grants",
+          "tempGrant": "Temporary grant",
+          "status": "Apply condition",
+          "effect": "Apply effect",
+          "removeStatus": "Remove condition",
+          "removeEffect": "Remove effect",
+          "activity": "Use activity",
+          "event": "Fire event",
+          "message": "Chat message",
+          "macro": "Run macro",
+          "damage": "Damage or heal",
+          "resource": "Change a resource"
+        },
+        "Remove": "Remove consequence",
+        "Reorder": "Drag to reorder, or Alt+Up and Alt+Down",
+        "Clear": "Clear",
+        "Grant": {
+          "Edit": "Edit grant…",
+          "WithInsertion": "Granted with the insertion, wherever it sits in the list."
+        },
+        "Regrant": {
+          "Note": "Same pool and prompt as the grant made on insertion."
+        },
+        "Effect": {
+          "NewName": "New effect",
+          "Kept": "Kept in this automation, not on the Effects tab",
+          "Create": "Create effect",
+          "DropHint": "or drop an Active Effect to keep a copy",
+          "Edit": "Edit effect",
+          "Clear": "Clear effect",
+          "WhereLabel": "Where",
+          "Where": {
+            "gem": "On the gem",
+            "actor": "On the character"
+          },
+          "WhereHint": {
+            "gem": "Goes into the item like the gem's own effects, reaches the character through it, and leaves when the gem is extracted.",
+            "actor": "Applied to the character with the effect's own duration; it stays after the gem is extracted."
+          },
+          "WhereExtracted": "Only on the character here: when the gem is extracted, it has already left the item."
+        },
+        "RemoveEffect": {
+          "Placeholder": "Drop an Active Effect or type its name",
+          "Own": "Empty: the effects this gem applied, on the item and on the character",
+          "All": "All of them"
+        },
+        "Activity": {
+          "FromGem": "From this gem",
+          "Choose": "— Pick one, or drop any —",
+          "Drop": "Drop a spell or activity",
+          "Consume": "Pay its costs",
+          "Uuid": "Or the UUID of any activity"
+        },
+        "Event": {
+          "Hint": "Fires an SC Resources event; the automations listening to it react."
+        },
+        "Message": {
+          "Placeholder": "{actor} feels {gem}…"
+        },
+        "Macro": {
+          "Own": "Macro of its own",
+          "Edit": "Edit macro",
+          "Write": "Write macro",
+          "View": "View macro",
+          "Drop": "Drop a GM's Macro here",
+          "Uuid": "Or the UUID of a GM's macro",
+          "State": {
+            "script-disabled": "Macros of their own are off in this world",
+            "approved": "Runs",
+            "unapproved": "Awaiting a GM's approval"
+          }
+        },
+        "Unavailable": "{name} (unavailable)",
+        "Resource": {
+          "IdPlaceholder": "Resource id",
+          "Resource": "Resource",
+          "OperationLabel": "Change",
+          "Amount": "Amount",
+          "Placeholder": "2 or @event.amount",
+          "Operation": {
+            "add": "Add",
+            "subtract": "Subtract",
+            "set": "Set"
+          },
+          "Summary": {
+            "add": "Add {amount} to {resource}",
+            "subtract": "Subtract {amount} from {resource}",
+            "set": "Set {resource} to {amount}"
+          }
+        },
+        "ReferenceRefused": "{uuid} is not something this consequence can use.",
+        "Damage": {
+          "Placeholder": "1d6 or @event.amount",
+          "Type": "Damage type",
+          "GroupDamage": "Damage",
+          "GroupHealing": "Healing",
+          "Chat": "Post the roll",
+          "Take": "Take {amount} {type} damage",
+          "Gain": "Gain {amount} {type}"
+        },
+        "Formula": {
+          "Hint": "A number or a formula with dice, using the actor's roll data and @event.amount, what happened."
+        }
+      },
+      "Reason": {
+        "effect-gem-type": "This effect can't go through the gem (an enchantment, or a condition with levels such as Exhaustion): choose On the character.",
+        "choose-event-first": "Choose an event first",
+        "grant-only-inserted": "Only when inserted",
+        "grant-exists": "This gem already has a grant",
+        "regrant-socketed-only": "Only while socketed",
+        "regrant-needs-grant": "Needs a grant when inserted",
+        "temp-not-extracted": "Not when extracted",
+        "temp-exists": "Already one in this automation",
+        "needs-sc-resources": "Needs SC Resources",
+        "sc-resources-api-missing": "This SC Resources version can't do this",
+        "macro-not-on-hp": "Not on hit point events"
+      },
+      "Write": {
+        "Unavailable": "This change is not available: the gem events logic of this version does not support it."
+      },
+      "MacroEditor": {
+        "Title": "Macro",
+        "Label": "Macro of this automation",
+        "Hint": "JavaScript, run like a script macro when the automation runs, on the client that runs it (usually the GM's). It may await.",
+        "Variables": "Variables",
+        "Approve": "Approve",
+        "ApproveHint": "Lets this exact text run. Saving as a GM approves it as well.",
+        "Save": "Save macro",
+        "SaveFailed": "The macro could not be saved.",
+        "ApproveFailed": "The macro could not be approved; it does not run until it is.",
+        "TooLong": "A macro holds at most {max} characters.",
+        "ReadOnly": "Only a GM can change this macro.",
+        "ReadOnlyCopy": "This gem is in a socket: its macro is changed on the gem itself, not here.",
+        "Close": "Close",
+        "Status": {
+          "off": "Macros of their own are off in this world: this macro never runs.",
+          "all": "Every macro is approved in this world: this one runs whenever its automation does.",
+          "approved": "Approved: this exact text runs.",
+          "unapproved": "Not approved yet: save it, or Approve.",
+          "pending": "Not approved yet: it runs once a GM saves or approves it.",
+          "empty": "A macro runs once a GM saved or approved its exact text."
+        }
       }
     },
     "GemFormula": {
@@ -357,11 +1013,30 @@
         "SelectHint": "Choose one or more item types.",
         "Save": "Save",
         "Reset": "Reset Defaults",
-        "UnsavedChanges": "You have unsaved changes."
+        "UnsavedChanges": "You have unsaved changes.",
+        "LimitHint": "Max sockets: leave it empty to inherit. A subtype inherits from its item type, and an item type from the default limit above. Use -1 for unlimited. A GM can also set a limit on a single item from its Sockets tab.",
+        "ColumnType": "Item type",
+        "ColumnMax": "Max sockets",
+        "ColumnSource": "Source",
+        "ColumnSubtypes": "Subtypes",
+        "SubtypeCount": "{count} subtypes",
+        "SubtypeCountOne": "{count} subtype",
+        "OwnCount": "{count} own",
+        "OwnCountOne": "{count} own",
+        "Source": {
+          "Own": "Own limit",
+          "Unlimited": "Unlimited",
+          "Default": "Default limit",
+          "FromType": "from {type}"
+        },
+        "MaxAriaLabel": "Max sockets for {label}",
+        "InheritedTooltip": "Inherited: {value} ({source}). Leave empty to keep inheriting.",
+        "Invalid": "Enter a whole number of -1 or more, or leave it empty to inherit.",
+        "ToggleSubtypes": "Subtype limits"
       },
       "MaxSockets": {
-        "Name": "Maximum Number of Sockets per Item",
-        "Hint": "Maximum number of sockets an item can have. Use -1 for unlimited."
+        "Name": "Default limit",
+        "Hint": "How many sockets an item can have when its subtype, its item type and the item itself have no limit of their own. Use -1 for unlimited."
       },
       "DeleteOnRemoval": {
         "Name": "Delete Gem on Removal",
@@ -452,6 +1127,45 @@
         "Name": "Show gem badges in Favorites",
         "Hint": "If enabled, items with socketed gems also show their gem badges in the Favorites section of the character sheet."
       },
+      "UiTheme": {
+        "Name": "Window theme",
+        "Hint": "Colours of this module's windows and dialogs for everyone at the table. The window shows the chosen theme right away; it applies to the other windows and to the players after you save. Foundry default uses Foundry's own look.",
+        "Scope": "Whole table",
+        "NotSaved": "The window theme was not saved. Another module may have blocked the change.",
+        "Groups": {
+          "foundry": "Foundry",
+          "dark": "Dark",
+          "light": "Light",
+          "contrast": "High contrast"
+        },
+        "Choices": {
+          "foundry": "Foundry default",
+          "verdant": "SC Verdant",
+          "obsidian": "Obsidian",
+          "ruby": "Ruby",
+          "sapphire": "Sapphire",
+          "amethyst": "Amethyst",
+          "amber": "Amber",
+          "aquamarine": "Aquamarine",
+          "forge": "Forge",
+          "penumbra": "Penumbra",
+          "fey": "Fey Twilight",
+          "parchment": "Parchment",
+          "moonstone": "Moonstone",
+          "rosequartz": "Rose Quartz",
+          "celestial": "Celestial",
+          "jade": "Jade",
+          "hc-dark": "High contrast, dark",
+          "hc-light": "High contrast, light"
+        },
+        "Sample": {
+          "Title": "Remove gem",
+          "Chip": "Fire",
+          "Danger": "Cracked",
+          "No": "No",
+          "Yes": "Yes, remove"
+        }
+      },
       "SocketTabLayout": {
         "Name": "Socket tab layout",
         "Hint": "Choose how the sockets tab is displayed.",
@@ -477,7 +1191,9 @@
         "Hint": "Join the Shattered Codex Discord server."
       },
       "CommunityLinks": {
-        "Aria": "Community links"
+        "Aria": "Community links",
+        "NotePatreon": "Enjoying this module? Consider joining my Patreon for access to many more modules, and take a look at the wiki.",
+        "NoteDiscord": "Have a suggestion or found a bug? Let me know on the Discord channel."
       },
       "SocketBehaviorMenu": {
         "Name": "Socket settings",
@@ -490,10 +1206,6 @@
         "Sections": {
           "Rules": "Socket rules",
           "RulesHint": "Set how many sockets an item can have and what happens to gems in them.",
-          "Permissions": "Permissions",
-          "PermissionsHint": "Choose the minimum role needed to change the sockets of an item.",
-          "Checks": "Gem checks",
-          "ChecksHint": "Optionally require a roll to socket a gem or to take one out, and decide what a failure does.",
           "Display": "Display",
           "DisplayHint": "Adjust how gem damage and the socket tab are presented in the UI."
         }
@@ -505,15 +1217,21 @@
         "Title": "Simple Sockets — Configuration",
         "Tabs": {
           "Rules": "Socket rules",
-          "RulesHint": "Control who can edit sockets and how gems behave when attached or removed.",
+          "RulesHint": "Choose what happens to gems, which item types can receive sockets, and how many each can hold.",
+          "Permissions": "Permissions",
+          "PermissionsHint": "Choose the minimum role needed to change the sockets of an item.",
+          "Checks": "Gem checks",
+          "ChecksHint": "Optionally require a roll to socket a gem or to take one out, and decide what a failure does.",
           "Display": "Display",
-          "DisplayHint": "Adjust how gem damage and the socket tab are presented in the UI.",
-          "Types": "Item types",
-          "TypesHint": "Choose which item types can receive sockets.",
+          "DisplayHint": "Choose the theme of the module's windows and adjust how gem damage and the socket tab are presented in the UI.",
           "Subtypes": "Gem subtypes",
           "SubtypesHint": "Select which loot subtypes count as gems and manage custom subtypes. New custom subtypes appear in the selection above as soon as they are added.",
           "Advanced": "Advanced",
           "AdvancedHint": "Personal options for this browser: the What's New popup and troubleshooting logs."
+        },
+        "Sections": {
+          "Gems": "Gems",
+          "Limits": "Item types and limits"
         },
         "CustomBadge": "custom",
         "Save": "Save Changes",
@@ -736,7 +1454,7 @@
             },
             "IgnoreMaxSockets": {
               "Label": "Ignore socket limit",
-              "Hint": "When enabled, this activity can add a socket even if the item is already at the world socket limit."
+              "Hint": "When enabled, this activity can add a socket even if the item is already at its socket limit (item, subtype, type, or global)."
             },
             "TargetCondition": {
               "Label": "Target item condition",
@@ -1093,15 +1811,21 @@
           "App": {
             "Title": "Choose Gems to Repair",
             "Subtitle": "{actor} has {count} broken gems. Choose up to {limit} to repair.",
+            "SubtitleOne": "{actor} has {count} broken gem. Choose up to {limit} to repair.",
             "SubtitleAll": "{actor} has {count} broken gems. Choose which ones to repair.",
+            "SubtitleAllOne": "{actor} has {count} broken gem. Select it to repair.",
             "Confirm": "Repair",
             "Selected": "{count} selected",
-            "SelectedOf": "{count} of {limit} selected"
+            "SelectedOne": "{count} selected",
+            "SelectedOf": "{count} of {limit} selected",
+            "SelectedOfOne": "{count} of {limit} selected"
           },
           "BreakApp": {
             "Title": "Choose Gems to Break",
             "Subtitle": "{actor} has {count} intact gems. Choose up to {limit} to break.",
+            "SubtitleOne": "{actor} has {count} intact gem. Choose up to {limit} to break.",
             "SubtitleAll": "{actor} has {count} intact gems. Choose which ones to break.",
+            "SubtitleAllOne": "{actor} has {count} intact gem. Select it to break.",
             "Confirm": "Break"
           },
           "RollFlavor": "Gem repair: {gem}",
@@ -1117,6 +1841,31 @@
             "NoBrokenGems": "{actor} has no broken gems to repair.",
             "NoIntactGems": "{actor} has no gems to break.",
             "InvalidDcFormula": "The repair DC formula \"{formula}\" could not be resolved; using DC {dc}."
+          }
+        },
+        "GemReset": {
+          "Title": "Gem Reset",
+          "Hint": "Undo the permanent choice recorded on gems from the user's inventory, so their next socketing asks again.",
+          "Sections": {
+            "Configuration": "Configuration"
+          },
+          "Fields": {
+            "TargetingHint": "When used, choose gems from the user's inventory that carry a permanent choice. Each one gets back what it left out and asks again at its next socketing. Spent uses and broken gems stay as they are; socketed gems are not affected."
+          },
+          "App": {
+            "Title": "Choose Gems to Reset",
+            "Subtitle": "{actor} has {count} gems with a permanent choice. Choose which ones to reset.",
+            "SubtitleOne": "{actor} has {count} gem with a permanent choice. Select it to reset.",
+            "Confirm": "Reset",
+            "Selected": "{count} selected",
+            "SelectedOne": "{count} selected"
+          },
+          "Warnings": {
+            "NoActor": "This activity must be used by an actor.",
+            "NoDecidedGems": "{actor} has no gems with a permanent choice to reset."
+          },
+          "Notifications": {
+            "Reset": "{name}: choice undone. Its next socketing asks again."
           }
         }
       }
@@ -1244,6 +1993,16 @@
       "Name": "Unidentified Gem",
       "CannotInspect": "This gem cannot be inspected until it is identified.",
       "Description": "This gem has not been identified."
+    },
+    "SocketLimit": {
+      "Source": {
+        "Item": "This item",
+        "Subtype": "Item subtype",
+        "Type": "Item type",
+        "Global": "Default limit"
+      },
+      "OverrideLabel": "Socket limit for this item",
+      "OverrideTooltip": "Socket limit for this item (GM only). Empty inherits {value} ({source}). Use -1 for unlimited."
     }
   }
 }

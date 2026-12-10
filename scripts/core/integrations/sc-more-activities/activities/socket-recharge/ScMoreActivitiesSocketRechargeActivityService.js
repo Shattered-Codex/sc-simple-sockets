@@ -86,6 +86,7 @@ export class ScMoreActivitiesSocketRechargeActivityService {
       const itemName = escapeHtml(item?.name ?? "");
       if (!canEditItem(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.SocketRecharge.Dialogs.ItemPermissionTitle",
@@ -111,6 +112,7 @@ export class ScMoreActivitiesSocketRechargeActivityService {
 
       if (!ModuleSettings.isItemSocketableByType(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.SocketRecharge.Dialogs.InvalidTypeTitle",
@@ -147,6 +149,7 @@ export class ScMoreActivitiesSocketRechargeActivityService {
           ) ?? `${itemName} has no socketed gems with missing charges.`;
 
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.SocketRecharge.Dialogs.NoRechargeableGemsTitle",

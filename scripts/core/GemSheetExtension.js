@@ -5,6 +5,7 @@ import { GemTargetFilterBuilder } from "../domain/gems/GemTargetFilterBuilder.js
 import { GemDetailsBuilder } from "../domain/gems/GemDetailsBuilder.js";
 import { Compatibility } from "./support/Compatibility.js";
 import { GemConcealmentService } from "../domain/gems/GemConcealmentService.js";
+import { GemEventsPane } from "./ui/GemEventsPane.js";
 
 export class GemSheetExtension extends SheetExtension {
 
@@ -169,7 +170,8 @@ export class GemSheetExtension extends SheetExtension {
     });
 
     this.addContext(partId, (sheet) => ({
-      gemDetails: this.buildGemDetailsContext(sheet, { partId, tab: tabId })
+      gemDetails: this.buildGemDetailsContext(sheet, { partId, tab: tabId }),
+      gemEvents: GemEventsPane.buildContext(sheet?.item)
     }));
   }
 

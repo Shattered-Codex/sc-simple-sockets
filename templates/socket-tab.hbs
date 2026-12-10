@@ -8,6 +8,16 @@
         <h3 class="item-name socket-name">{{ localize "SCSockets.TabLabel" }}</h3>
         <div class="item-header socket-source">{{ localize "SCSockets.ColumnSlot" }}</div>
         <div class="item-header item-controls socket-controls">
+          {{#if socketLimit.canEditOverride}}
+          <label class="sc-sockets-limit{{#if socketLimit.isAtLimit}} is-at-limit{{/if}}{{#if socketLimit.hasOverride}} has-override{{/if}}"
+            data-tooltip="{{ localize 'SCSockets.SocketLimit.OverrideTooltip' value=socketLimit.inheritedLabel source=socketLimit.inheritedSourceLabel }}"
+            data-tooltip-direction="UP">
+            <span class="sc-sockets-limit__count" aria-hidden="true">{{socketLimit.count}}&nbsp;/</span>
+            <input type="number" class="sc-sockets-limit__input" min="-1" step="1" inputmode="numeric"
+              data-sc-max-sockets-override value="{{socketLimit.override}}" placeholder="{{socketLimit.inheritedLabel}}"
+              aria-label="{{ localize 'SCSockets.SocketLimit.OverrideLabel' }}">
+          </label>
+          {{/if}}
           {{#if canAddSocketSlot}}
           <a class="socket-control item-control always-interactive" data-action="addSocketSlot" data-tooltip
             aria-label="{{ localize 'SCSockets.ActionAdd' }}">

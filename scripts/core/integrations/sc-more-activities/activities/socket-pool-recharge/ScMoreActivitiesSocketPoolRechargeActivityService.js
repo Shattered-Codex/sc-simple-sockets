@@ -63,6 +63,7 @@ export class ScMoreActivitiesSocketPoolRechargeActivityService {
       const itemName = escapeHtml(item?.name ?? "");
       if (!canEditItem(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.SocketRecharge.Dialogs.ItemPermissionTitle",
@@ -88,6 +89,7 @@ export class ScMoreActivitiesSocketPoolRechargeActivityService {
 
       if (!ModuleSettings.isItemSocketableByType(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.SocketRecharge.Dialogs.InvalidTypeTitle",
@@ -124,6 +126,7 @@ export class ScMoreActivitiesSocketPoolRechargeActivityService {
           ) ?? `${itemName} has no socketed charge pools with missing charges.`;
 
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Integrations.ScMoreActivities.SocketPoolRecharge.Dialogs.NoPoolsTitle",
@@ -164,6 +167,7 @@ export class ScMoreActivitiesSocketPoolRechargeActivityService {
       .join("");
 
     const picked = await DialogV2.prompt({
+      classes: [Constants.DIALOG_THEME_CLASS],
       window: {
         title: Constants.localize(
           "SCSockets.Integrations.ScMoreActivities.SocketPoolRecharge.App.Title",

@@ -1,0 +1,46 @@
+{{!-- Grant prompt (insertion, rest, temporary). Context: GemChoicePrompt.buildContext(). --}}
+<div class="sc-sockets-gem-choice is-{{mode}}">
+  {{#if replacing}}
+  <div class="sc-sockets-gem-choice__replacing">
+    {{#if replacing.img}}<img src="{{replacing.img}}" alt="" width="32" height="32">{{/if}}
+    <span><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> {{replacing.text}}</span>
+  </div>
+  {{/if}}
+
+  <header class="sc-sockets-gem-choice__header">
+    {{#if gem.img}}<img src="{{gem.img}}" alt="" width="40" height="40">{{/if}}
+    <div>
+      <h3 id="{{inputName}}-heading">{{heading}}</h3>
+      <p>{{subtitle}}</p>
+    </div>
+    <p class="sc-sockets-gem-choice__counter" data-choice-counter aria-live="polite"></p>
+  </header>
+
+  <div class="sc-sockets-gem-choice__cards" role="group" aria-labelledby="{{inputName}}-heading">
+    {{#each options}}
+    <label class="sc-sockets-gem-choice__card{{#if disabled}} is-unavailable{{/if}}{{#if checked}} is-checked{{/if}}"
+           for="{{id}}" data-choice-card>
+      <input type="checkbox" id="{{id}}" name="{{@root.inputName}}" value="{{key}}"
+             {{#if checked}}checked{{/if}} {{#if disabled}}disabled aria-describedby="{{id}}-reason"{{/if}}>
+      {{#if img}}
+      <img class="sc-sockets-gem-choice__thumb" src="{{img}}" alt="" width="34" height="34">
+      {{else}}
+      <span class="sc-sockets-gem-choice__thumb is-placeholder" aria-hidden="true"><i class="{{placeholderIcon}}"></i></span>
+      {{/if}}
+      <span class="sc-sockets-gem-choice__text">
+        <span class="sc-sockets-gem-choice__name">
+          {{label}} <span class="sc-sockets-gem-choice__kind">{{kindLabel}}</span>
+          {{#if current}}<span class="sc-sockets-gem-choice__current">{{@root.labels.current}}</span>{{/if}}
+        </span>
+        {{#if disabled}}
+        <span class="sc-sockets-gem-choice__reason" id="{{id}}-reason">{{reason}}</span>
+        {{else if description}}
+        <span class="sc-sockets-gem-choice__description">{{description}}</span>
+        {{/if}}
+      </span>
+    </label>
+    {{/each}}
+  </div>
+
+  <p class="sc-sockets-gem-choice__note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{note}}</p>
+</div>

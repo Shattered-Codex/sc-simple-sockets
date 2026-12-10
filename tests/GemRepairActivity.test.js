@@ -92,6 +92,7 @@ describe("gem repair activity", () => {
   test("repairs the only broken gem when no check is configured", async () => {
     const { actor, rolls } = createActorWithGems([{ id: "gem-1", name: "Ruby" }]);
     const activity = createActivity(actor);
+    choose = (picker) => picker.toggle(actor.items.get("gem-1").uuid);
 
     assert.equal(Service.ensureRepairable(activity), true);
     const result = await Service.execute(activity);
@@ -119,10 +120,15 @@ describe("gem repair activity", () => {
     assert.equal(GemBreakService.isBroken(actor.items.get("gem-2")), true);
   });
 
-  test("an unlimited activity preselects every broken gem and repairs whole stacks", async () => {
+  test("an unlimited activity opens with nothing selected; the gems the player picks are repaired whole", async () => {
     const { actor } = createActorWithGems([
       { id: "gem-1", name: "Ruby", system: { quantity: 2 } }, { id: "gem-2", name: "Topaz" }
     ]);
+    choose = (picker) => {
+      // The player chooses: nothing is checked when the picker opens.
+      assert.deepEqual(picker.selection, []);
+      for (const id of ["gem-1", "gem-2"]) picker.toggle(actor.items.get(id).uuid);
+    };
 
     const result = await Service.execute(createActivity(actor, { type: "none" }, { mode: "all" }));
 
@@ -199,6 +205,7 @@ describe("gem repair activity", () => {
       dcMode: "rarity",
       rarity: { rare: 14, legendary: 21 }
     });
+    choose = (picker) => picker.toggle(actor.items.get("gem-1").uuid);
 
     actor.nextRollTotal = 20;
     const failed = await Service.execute(activity);
@@ -250,6 +257,8 @@ describe("gem repair activity", () => {
 
   test("does not repair a gem removed from the inventory while a roll is pending", async () => {
     const { actor } = createActorWithGems([{ id: "gem-1", name: "Ruby" }]);
+    const uuid = actor.items.get("gem-1").uuid;
+    choose = (picker) => picker.toggle(uuid);
     actor.rollToolCheck = async () => {
       actor.items.delete("gem-1");
       return [{ total: 20 }];

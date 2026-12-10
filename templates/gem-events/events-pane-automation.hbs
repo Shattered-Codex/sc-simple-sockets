@@ -1,0 +1,141 @@
+{{!-- One automation card. Context: an automation from buildGemEventsPaneContext(), plus `labels`
+     (partials get no @root of the pane: the +Details template renders this pane as a partial itself). --}}
+<li class="sc-sockets-gem-events__automation is-{{tone}}{{#if open}} is-open{{/if}}{{#if off}} is-off{{/if}}{{#if hasError}} has-error{{/if}}"
+    data-gem-automation="{{id}}" data-index="{{index}}">
+  <div class="sc-sockets-gem-events__automation-head">
+    {{#if canEdit}}
+    <span class="sc-sockets-gem-events__grip" tabindex="0" role="button" draggable="true" data-gem-event-grip="automation"
+          aria-label="{{labels.reorder}}" data-tooltip="{{labels.reorder}}">
+      <i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>
+    </span>
+    {{!-- Opening a card only shows it: interface-only, so dnd5e's play mode leaves it usable. --}}
+    <button type="button" class="sc-sockets-gem-events__summary interface-only always-interactive" data-gem-event-action="toggleCard"
+            aria-expanded="{{#if open}}true{{else}}false{{/if}}">
+    {{else}}
+    <div class="sc-sockets-gem-events__summary">
+    {{/if}}
+      <span class="sc-sockets-gem-events__badge" aria-hidden="true"><i class="{{icon}}"></i></span>
+      <span class="sc-sockets-gem-events__summary-text">
+        <span class="sc-sockets-gem-events__automation-title">{{title}}</span>
+        {{#if chips.length}}
+        <span class="sc-sockets-gem-events__chips is-inline">
+          {{#each chips}}<span class="sc-sockets-gem-events__chip is-{{tone}}">{{label}}</span>{{/each}}
+        </span>
+        {{/if}}
+      </span>
+    {{#if canEdit}}
+    </button>
+    {{else}}
+    </div>
+    {{/if}}
+    {{#if canEdit}}
+    <label class="sc-sockets-gem-events__toggle" data-tooltip="{{toggle.label}}">
+      <input type="checkbox" data-gem-automation-field="enabled" {{#if toggle.checked}}checked{{/if}} aria-label="{{toggle.label}}">
+      <span class="sc-sockets-gem-events__toggle-track" aria-hidden="true"></span>
+    </label>
+    <button type="button" class="sc-sockets-gem-events__icon-button interface-only always-interactive" data-gem-event-action="toggleCard"
+            data-tooltip="{{#if open}}{{labels.close}}{{else}}{{labels.edit}}{{/if}}" aria-label="{{#if open}}{{labels.close}}{{else}}{{labels.edit}}{{/if}}">
+      <i class="fa-solid {{#if open}}fa-chevron-up{{else}}fa-pen{{/if}}" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="sc-sockets-gem-events__icon-button" data-gem-event-action="removeAutomation"
+            data-tooltip="{{labels.remove}}" aria-label="{{labels.remove}}">
+      <i class="fa-solid fa-trash" aria-hidden="true"></i>
+    </button>
+    {{/if}}
+  </div>
+
+  {{#if canEdit}}
+  <div class="sc-sockets-gem-events__automation-body" data-gem-automation-body {{#unless open}}hidden{{/unless}}>
+    <div class="sc-sockets-gem-events__group">
+      <span class="sc-sockets-gem-events__group-title">{{labels.when}}</span>
+      <div class="sc-sockets-gem-events__fields">
+        <label class="sc-sockets-gem-events__field">
+          <span>{{labels.event}}</span>
+          <select data-gem-automation-field="event">
+            <option value="" disabled {{#if eventSelect.placeholder.selected}}selected{{/if}}>{{eventSelect.placeholder.label}}</option>
+            {{#if eventSelect.unknown}}<option value="{{eventSelect.unknown.value}}" selected>{{eventSelect.unknown.label}}</option>{{/if}}
+            {{#each eventSelect.groups}}
+            <optgroup label="{{label}}">
+              {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}
+            </optgroup>
+            {{/each}}
+          </select>
+        </label>
+        {{#if limit}}
+        <label class="sc-sockets-gem-events__field">
+          <span>{{labels.limit}}</span>
+          <select data-gem-automation-field="limit">
+            {{#each limit.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+        </label>
+        {{/if}}
+      </div>
+    </div>
+
+    <div class="sc-sockets-gem-events__group">
+      <span class="sc-sockets-gem-events__group-title">{{labels.condition}}</span>
+      <div class="sc-sockets-gem-events__condition">
+        <i class="fa-solid fa-filter" aria-hidden="true"></i>
+        <select data-gem-automation-field="condition" aria-label="{{labels.condition}}" {{#if condition.error}}aria-invalid="true"{{/if}}>
+          {{#each condition.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+      </div>
+      {{#if condition.error}}
+      <p class="sc-sockets-gem-events__problem is-error" role="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{condition.error}}</p>
+      {{/if}}
+    </div>
+
+    {{#each problems}}
+    <p class="sc-sockets-gem-events__problem{{#if isError}} is-error{{/if}}" role="alert">
+      <i class="fa-solid {{#if isError}}fa-triangle-exclamation{{else}}fa-circle-exclamation{{/if}}" aria-hidden="true"></i> {{text}}
+    </p>
+    {{/each}}
+
+    <div class="sc-sockets-gem-events__group">
+      <span class="sc-sockets-gem-events__group-title">{{labels.consequences}}</span>
+      {{#unless hasConsequences}}<p class="sc-sockets-gem-events__empty-line">{{labels.noConsequences}}</p>{{/unless}}
+      {{#if hasConsequences}}
+      <ol class="sc-sockets-gem-events__consequences">
+        {{#each consequences}}
+        {{> "modules/sc-simple-sockets/templates/gem-events/events-pane-consequence.hbs" this labels=../labels}}
+        {{/each}}
+      </ol>
+      {{/if}}
+      {{!-- One button; the types open beneath it, and the re-render an addition causes closes them. --}}
+      <details class="sc-sockets-gem-events__add-menu">
+        <summary class="sc-sockets-gem-events__add-button{{#if menu.disabled}} is-disabled{{/if}}"
+                 {{#if menu.disabled}}data-tooltip="{{menu.hint}}" aria-disabled="true"{{/if}}>
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> {{labels.addConsequence}}
+        </summary>
+        <div class="sc-sockets-gem-events__menu" role="group" aria-label="{{labels.addConsequence}}">
+          {{#each menu.items}}
+          <button type="button" class="sc-sockets-gem-events__menu-item" data-gem-event-action="addConsequence"
+                  data-type="{{type}}" {{#if disabled}}disabled{{/if}}>
+            <i class="{{icon}}" aria-hidden="true"></i>
+            <span>{{label}}{{#if reason}}<small>{{reason}}</small>{{/if}}</span>
+          </button>
+          {{/each}}
+        </div>
+      </details>
+    </div>
+  </div>
+  {{else}}
+  <ol class="sc-sockets-gem-events__consequences is-read-only">
+    {{#each consequences}}
+    <li class="sc-sockets-gem-events__consequence is-read-only" data-gem-consequence="{{id}}">
+      <span class="sc-sockets-gem-events__consequence-icon" aria-hidden="true"><i class="{{icon}}"></i></span>
+      <span class="sc-sockets-gem-events__sentence">{{sentence}}</span>
+      {{#if viewMacro}}
+      <button type="button" class="sc-sockets-gem-events__button interface-only always-interactive" data-gem-event-action="viewMacro">
+        <i class="fa-solid fa-code" aria-hidden="true"></i> {{viewMacro.label}}
+      </button>
+      {{/if}}
+      {{#if askAgain}}
+      <button type="button" class="sc-sockets-gem-events__button interface-only always-interactive" data-gem-event-action="askAgain"
+              data-tooltip="{{askAgain.hint}}">{{askAgain.label}}</button>
+      {{/if}}
+    </li>
+    {{/each}}
+  </ol>
+  {{/if}}
+</li>

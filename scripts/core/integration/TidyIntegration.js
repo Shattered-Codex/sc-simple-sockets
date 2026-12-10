@@ -5,11 +5,13 @@ import { GemConcealmentService } from "../../domain/gems/GemConcealmentService.j
 import { GemDetailsBuilder } from "../../domain/gems/GemDetailsBuilder.js";
 import { TransferFilterUI } from "../ui/TransferFilterUI.js";
 import { GemDetailsUI } from "../ui/GemDetailsUI.js";
+import { GemEventsPane } from "../ui/GemEventsPane.js";
 import { TidySocketDescriptionsUI } from "../ui/TidySocketDescriptionsUI.js";
 import { ActorGemBadges } from "../ui/ActorGemBadges.js";
 import { BrokenGemUI } from "../ui/BrokenGemUI.js";
 import { ActorGemFormulaUI } from "../ui/ActorGemFormulaUI.js";
 import { ItemActivityBadges } from "../ui/ItemActivityBadges.js";
+import { GemPoolMarksUI } from "../ui/GemPoolMarksUI.js";
 import { ModuleSettings } from "../settings/ModuleSettings.js";
 import { SocketService } from "../services/SocketService.js";
 import { buildSocketLayoutContext } from "../helpers/socketLayout.js";
@@ -140,7 +142,8 @@ export class TidyIntegration {
       title: Constants.localize("SCSockets.GemDetails.TabLabel", "+Details"),
       path: `modules/${Constants.MODULE_ID}/templates/tidy/gem-details-tab.hbs`,
       getData: (context) => ({
-        gemDetails: TidyIntegration.#buildGemDetailsData(context)
+        gemDetails: TidyIntegration.#buildGemDetailsData(context),
+        gemEvents: GemEventsPane.buildContext(TidyIntegration.#resolveItem(context))
       }),
       enabled: (context) => {
         const item = TidyIntegration.#resolveItem(context);
@@ -193,6 +196,7 @@ export class TidyIntegration {
         },
         onRender: (params) => {
           ItemActivityBadges.render(params.app, params.element);
+          GemPoolMarksUI.render(params.app, params.element);
         }
       })
     );

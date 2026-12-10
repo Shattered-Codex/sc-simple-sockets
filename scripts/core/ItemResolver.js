@@ -1,5 +1,6 @@
 import { Constants } from "./Constants.js";
 import { GemCriteria } from "../domain/gems/GemCriteria.js";
+import { normalizeGemEventInstanceState, normalizeGemEventsOn } from "../domain/gems/events/gemEventInstanceState.js";
 import { normalizeSlotConfig, resolveSlotFrameImg } from "./helpers/socketSlotConfig.js";
 
 export class ItemResolver {
@@ -72,7 +73,20 @@ export class ItemResolver {
           ? slot._gemInstanceId
           : foundry?.utils?.randomID?.() ?? null)
         : null,
-      _slot: Number.isInteger(slotIndex) ? slotIndex : (Number.isInteger(slot?._slot) ? slot._slot : null)
+      _slot: Number.isInteger(slotIndex) ? slotIndex : (Number.isInteger(slot?._slot) ? slot._slot : null),
+      // Gem events' per-socketing state; only present when there is one, so
+      // slots of gems without events are written exactly as before.
+      ...ItemResolver.#gemEventsState(gem, slot)
+    };
+  }
+
+  static #gemEventsState(gem, slot) {
+    // A slot without gem events reads two absent properties and nothing else.
+    const state = gem && slot?._gemEvents ? normalizeGemEventInstanceState(slot._gemEvents) : null;
+    const marker = gem && slot?._gemEventsOn ? normalizeGemEventsOn(slot._gemEventsOn) : null;
+    return {
+      ...(state ? { _gemEvents: state } : {}),
+      ...(marker ? { _gemEventsOn: marker } : {})
     };
   }
 

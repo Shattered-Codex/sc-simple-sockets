@@ -123,6 +123,131 @@
             </label>
           {{/each}}
         </div>
+        {{!-- Socket rules ends with the item type table, right under the default
+              limit it inherits from (the rows' last section title). --}}
+        {{#if this.hasTypeTable}}
+          <div class="sc-config__type-table">
+            <h4 class="sc-config__subhead">{{@root.types.selectLabel}}</h4>
+            <p class="sc-config__section-hint">{{@root.types.selectHint}}</p>
+            <p class="sc-config__section-hint">{{@root.types.limitHint}}</p>
+            {{!-- One table: each type is a choice with its own socket limit. An empty
+                  limit inherits (subtype → item type → default limit); its placeholder
+                  shows the value it would inherit. Source names where the number
+                  comes from: SocketsConfigApp keeps data-limit-source in step with the
+                  unsaved fields, and CSS shows the matching label. --}}
+            <div
+              class="sc-config-limits"
+              role="group"
+              aria-label="{{@root.types.selectLabel}}"
+              data-type-limits
+              data-invalid-message="{{@root.types.strings.invalid}}"
+            >
+              <div class="sc-config-limits__head" aria-hidden="true">
+                <span>{{@root.types.strings.typeColumn}}</span>
+                <span>{{@root.types.strings.maxColumn}}</span>
+                <span>{{localize "SCSockets.Settings.SocketableItemTypes.ColumnSource"}}</span>
+                <span>{{localize "SCSockets.Settings.SocketableItemTypes.ColumnSubtypes"}}</span>
+              </div>
+              {{#each @root.types.options}}
+                <div
+                  class="sc-config-limits__group{{#unless this.selected}} is-disabled{{/unless}}"
+                  data-type-group="{{this.value}}"
+                >
+                  <div class="sc-config-limits__row" data-limit-source="{{this.limitSource}}">
+                    <label class="sc-config-choice sc-config-limits__choice">
+                      <input
+                        type="checkbox"
+                        name="types.{{this.value}}"
+                        data-type-value="{{this.value}}"
+                        {{#if this.selected}}checked{{/if}}
+                      />
+                      <span class="sc-check__box"><i class="fas fa-check" aria-hidden="true"></i></span>
+                      <span class="sc-config-choice__label">{{this.label}}</span>
+                    </label>
+                    <input
+                      type="number"
+                      class="sc-input sc-input--number sc-config-limits__input"
+                      name="typeMax.{{this.value}}"
+                      value="{{this.maxValue}}"
+                      data-saved-value="{{this.maxValue}}"
+                      min="-1"
+                      step="1"
+                      inputmode="numeric"
+                      placeholder="{{this.inheritedLabel}}"
+                      aria-labelledby="{{@root.formId}}-max-{{this.value}} {{@root.formId}}-source-{{this.value}}"
+                      data-limit-level="type"
+                      data-limit-type="{{this.value}}"
+                      data-tooltip="{{this.inheritedTooltip}}"
+                      {{#unless this.selected}}disabled{{/unless}}
+                    />
+                    {{!-- The field's name is "Max sockets for X" plus its Source cell. Only
+                          the label matching data-limit-source is displayed, so the name
+                          follows the live source. Not aria-describedby: Foundry's tooltip
+                          overwrites it on hover and removes it afterwards. --}}
+                    <span id="{{@root.formId}}-max-{{this.value}}" hidden>{{this.maxAriaLabel}}</span>
+                    <span class="sc-config-limits__source" id="{{@root.formId}}-source-{{this.value}}">
+                      <span class="sc-config-source sc-config-source--own">{{localize "SCSockets.Settings.SocketableItemTypes.Source.Own"}}</span>
+                      <span class="sc-config-source sc-config-source--unlimited">{{localize "SCSockets.Settings.SocketableItemTypes.Source.Unlimited"}}</span>
+                      <span class="sc-config-source sc-config-source--default"><i class="fas fa-arrow-turn-down-right" aria-hidden="true"></i> {{localize "SCSockets.Settings.SocketableItemTypes.Source.Default"}}</span>
+                    </span>
+                    {{#if this.subtypes.length}}
+                      <button
+                        type="button"
+                        class="sc-config-limits__toggle"
+                        data-action="toggleTypeSubtypes"
+                        aria-expanded="{{#if this.expanded}}true{{else}}false{{/if}}"
+                        aria-controls="{{@root.formId}}-subtypes-{{this.value}}"
+                        data-tooltip="{{this.subtypesToggleLabel}}"
+                      >
+                        <span class="sc-config-limits__total">{{this.subtypesLabel}}</span>
+                        <span class="sc-config-limits__own" data-own-count {{#unless this.subtypeOverrideCount}}hidden{{/unless}}>{{this.ownLabel}}</span>
+                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                      </button>
+                    {{/if}}
+                  </div>
+                  {{#if this.subtypes.length}}
+                    <div
+                      id="{{@root.formId}}-subtypes-{{this.value}}"
+                      class="sc-config-limits__subtypes"
+                      data-subtype-limits
+                      {{#unless this.expanded}}hidden{{/unless}}
+                    >
+                      {{#each this.subtypes}}
+                        <label class="sc-config-limits__row sc-config-limits__row--subtype" data-limit-source="{{this.limitSource}}">
+                          <span class="sc-config-limits__sublabel">{{this.label}}</span>
+                          <input
+                            type="number"
+                            class="sc-input sc-input--number sc-config-limits__input"
+                            name="subtypeMax.{{../value}}.{{this.value}}"
+                            value="{{this.maxValue}}"
+                            data-saved-value="{{this.maxValue}}"
+                            min="-1"
+                            step="1"
+                            inputmode="numeric"
+                            placeholder="{{this.inheritedLabel}}"
+                            aria-labelledby="{{@root.formId}}-max-{{../value}}-{{this.value}} {{@root.formId}}-source-{{../value}}-{{this.value}}"
+                            data-limit-level="subtype"
+                            data-limit-type="{{../value}}"
+                            data-limit-subtype="{{this.value}}"
+                            data-tooltip="{{this.inheritedTooltip}}"
+                            {{#unless ../selected}}disabled{{/unless}}
+                          />
+                          <span id="{{@root.formId}}-max-{{../value}}-{{this.value}}" hidden>{{this.maxAriaLabel}}</span>
+                          <span class="sc-config-limits__source" id="{{@root.formId}}-source-{{../value}}-{{this.value}}">
+                            <span class="sc-config-source sc-config-source--own">{{localize "SCSockets.Settings.SocketableItemTypes.Source.Own"}}</span>
+                            <span class="sc-config-source sc-config-source--unlimited">{{localize "SCSockets.Settings.SocketableItemTypes.Source.Unlimited"}}</span>
+                            <span class="sc-config-source sc-config-source--type"><i class="fas fa-arrow-turn-down-right" aria-hidden="true"></i> {{localize "SCSockets.Settings.SocketableItemTypes.Source.FromType" type=../label}}</span>
+                            <span class="sc-config-source sc-config-source--default"><i class="fas fa-arrow-turn-down-right" aria-hidden="true"></i> {{localize "SCSockets.Settings.SocketableItemTypes.Source.Default"}}</span>
+                          </span>
+                        </label>
+                      {{/each}}
+                    </div>
+                  {{/if}}
+                </div>
+              {{/each}}
+            </div>
+          </div>
+        {{/if}}
       </section>
       {{/each}}
 
@@ -142,6 +267,50 @@
 
         <div class="sc-config__rows">
           {{#each display.fields}}
+            {{#if this.isThemePicker}}
+            {{!-- Theme of the module's windows (world, GM). The window previews the chosen option
+                  before Save with CSS only (css/sc-themes.css, :has on the checked option); the
+                  saved one is rendered selected, so it stays the option's defaultSelected. --}}
+            <div class="sc-config-row sc-config-row--theme">
+              <label class="sc-config-row__copy" for="{{@root.formId}}-uiTheme">
+                <span class="sc-config-row__name">
+                  {{this.label}}
+                  <span class="sc-config-pill sc-config-theme-scope">{{localize "SCSockets.Settings.UiTheme.Scope"}}</span>
+                </span>
+                <span class="sc-config-row__hint" id="{{@root.formId}}-uiTheme-hint">{{this.hint}}</span>
+              </label>
+              <span class="sc-config-row__control">
+                <span class="sc-select-wrap">
+                  <select
+                    id="{{@root.formId}}-uiTheme"
+                    name="{{this.key}}"
+                    class="sc-select"
+                    aria-describedby="{{@root.formId}}-uiTheme-hint"
+                    data-default-value="{{this.defaultValue}}"
+                  >
+                    {{#each this.groups}}
+                      <optgroup label="{{this.label}}">
+                        {{#each this.options}}
+                          <option value="{{this.value}}" {{#if this.checked}}selected{{/if}}>{{this.label}}</option>
+                        {{/each}}
+                      </optgroup>
+                    {{/each}}
+                  </select>
+                  <i class="fas fa-chevron-down sc-select-chev" aria-hidden="true"></i>
+                </span>
+              </span>
+              {{!-- A small sample in the chosen theme: the look of a dialog of the module. Decorative. --}}
+              <span class="sc-config-theme-sample" aria-hidden="true">
+                <span class="sc-config-theme-sample__title"><i class="fas fa-gem"></i>{{localize "SCSockets.Settings.UiTheme.Sample.Title"}}</span>
+                <span class="sc-config-theme-sample__chip">{{localize "SCSockets.Settings.UiTheme.Sample.Chip"}}</span>
+                <span class="sc-config-theme-sample__chip sc-config-theme-sample__chip--danger">{{localize "SCSockets.Settings.UiTheme.Sample.Danger"}}</span>
+                <span class="sc-config-theme-sample__buttons">
+                  <span class="sc-config-theme-sample__button">{{localize "SCSockets.Settings.UiTheme.Sample.No"}}</span>
+                  <span class="sc-config-theme-sample__button sc-config-theme-sample__button--primary">{{localize "SCSockets.Settings.UiTheme.Sample.Yes"}}</span>
+                </span>
+              </span>
+            </div>
+            {{else}}
             <label class="sc-config-row">
               <span class="sc-config-row__copy">
                 <span class="sc-config-row__name">{{this.name}}</span>
@@ -193,38 +362,7 @@
                 <span class="sc-config-row__description" data-select-description>{{this.selectedDescription}}</span>
               {{/if}}
             </label>
-          {{/each}}
-        </div>
-      </section>
-
-      {{!-- ── Tab · Socketable item types ────────────────────── --}}
-      <section
-        id="{{formId}}-panel-types"
-        class="sc-config__panel"
-        role="tabpanel"
-        aria-labelledby="{{formId}}-tab-types"
-        data-tab-panel="types"
-        {{#unless types.active}}hidden{{/unless}}
-      >
-        <header class="sc-config__panel-head">
-          <h2 class="sc-config__panel-title">{{types.title}}</h2>
-          <p class="sc-config__panel-hint">{{types.hint}}</p>
-        </header>
-
-        <h3 class="sc-config__section-title">{{types.selectLabel}}</h3>
-        <p class="sc-config__section-hint">{{types.selectHint}}</p>
-        <div class="sc-config-choice-grid" role="group" aria-label="{{types.selectLabel}}">
-          {{#each types.options}}
-            <label class="sc-config-choice">
-              <input
-                type="checkbox"
-                name="types.{{this.value}}"
-                data-type-value="{{this.value}}"
-                {{#if this.selected}}checked{{/if}}
-              />
-              <span class="sc-check__box"><i class="fas fa-check" aria-hidden="true"></i></span>
-              <span class="sc-config-choice__label">{{this.label}}</span>
-            </label>
+            {{/if}}
           {{/each}}
         </div>
       </section>

@@ -42,6 +42,9 @@
     ],
     "styles": [
         {
+            "src": "css/sc-themes.css"
+        },
+        {
             "src": "css/socket-content-visibility.css"
         },
         {
@@ -61,6 +64,12 @@
         },
         {
             "src": "css/settings-config.css"
+        },
+        {
+            "src": "css/sc-theme.css"
+        },
+        {
+            "src": "css/gem-events.css"
         }
     ],
     "url": "https://github.com/Shattered-Codex/sc-simple-sockets",

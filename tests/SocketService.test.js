@@ -688,4 +688,50 @@ describe("SocketService", () => {
 
     assert.equal(hostItem.flags[Constants.MODULE_ID].sockets.length, 2);
   });
+
+  test("uses the most specific socket limit for the item", async () => {
+    game.settings.set(Constants.MODULE_ID, "maxSockets", 6);
+    game.settings.set(Constants.MODULE_ID, "itemTypeMaxSockets", { weapon: 3 });
+    game.settings.set(Constants.MODULE_ID, "itemSubtypeMaxSockets", { weapon: { simpleM: 1 } });
+    const actor = createTestActor({
+      items: [
+        {
+          id: "dagger",
+          name: "Dagger",
+          type: "weapon",
+          system: { activities: {}, type: { value: "simpleM" } },
+          flags: { [Constants.MODULE_ID]: { sockets: [SocketSlot.makeDefault()] } }
+        },
+        {
+          id: "bow",
+          name: "Bow",
+          type: "weapon",
+          system: { activities: {}, type: { value: "martialR" } },
+          flags: { [Constants.MODULE_ID]: { sockets: [SocketSlot.makeDefault()] } }
+        },
+        {
+          id: "relic",
+          name: "Relic",
+          type: "weapon",
+          system: { activities: {}, type: { value: "simpleM" } },
+          flags: { [Constants.MODULE_ID]: { sockets: [SocketSlot.makeDefault()], maxSockets: 2 } }
+        }
+      ]
+    });
+
+    const dagger = actor.items.get("dagger");
+    assert.equal((await SocketService.addSlot(dagger)).reason, "max-sockets-reached");
+    assert.equal(dagger.flags[Constants.MODULE_ID].sockets.length, 1);
+
+    const bow = actor.items.get("bow");
+    await SocketService.addSlot(bow);
+    assert.equal(bow.flags[Constants.MODULE_ID].sockets.length, 2);
+
+    const relic = actor.items.get("relic");
+    await SocketService.addSlot(relic);
+    assert.equal(relic.flags[Constants.MODULE_ID].sockets.length, 2);
+
+    await SocketService.addSlot(dagger, { ignoreMaxSockets: true });
+    assert.equal(dagger.flags[Constants.MODULE_ID].sockets.length, 2);
+  });
 });

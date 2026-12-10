@@ -1,6 +1,7 @@
 import { Constants } from "../Constants.js";
 import { DamageRollLayoutAdapterRegistry } from "../ui/damage-roll-layout/DamageRollLayoutAdapterRegistry.js";
 import { GemCheckService } from "../services/GemCheckService.js";
+import { normalizeSocketLimit } from "../helpers/socketLimitValue.js";
 
 /**
  * Runtime API for reading and writing module settings.
@@ -34,8 +35,22 @@ export class ModuleSettings {
     removeGem: "removeGemPermission"
   });
   static SETTING_MAX_SOCKETS = "maxSockets";
+  static DEFAULT_MAX_SOCKETS = 6;
+  /** `{ [type]: limit }` overrides of the global limit. A missing type inherits it. */
+  static SETTING_ITEM_TYPE_MAX_SOCKETS = "itemTypeMaxSockets";
+  /** `{ [type]: { [subtype]: limit } }` overrides of the type limit. */
+  static SETTING_ITEM_SUBTYPE_MAX_SOCKETS = "itemSubtypeMaxSockets";
   static SETTING_DELETE_ON_REMOVE = "deleteGemOnRemoval";
   static SETTING_CONCEAL_UNIDENTIFIED = "concealUnidentifiedGems";
+  static SETTING_GEM_EVENTS_PLAYER_VISIBILITY = "gemEventsPlayerVisibility";
+  static GEM_EVENTS_PLAYER_HIDDEN = "hidden";
+  static GEM_EVENTS_PLAYER_READONLY = "readonly";
+  /** Which of a gem automation's own macro scripts run: only approved texts (default), all, or none. */
+  static SETTING_GEM_EVENT_SCRIPT_MODE = "gemEventScriptMode";
+  static GEM_EVENT_SCRIPT_MODES = Object.freeze(["approved", "all", "off"]);
+  static DEFAULT_GEM_EVENT_SCRIPT_MODE = "approved";
+  /** The exact script texts a GM approved in this world (GemEventScriptTrust writes it). */
+  static SETTING_GEM_EVENT_APPROVED_SCRIPTS = "gemEventApprovedScripts";
   static SETTING_REMOVAL_CHECK_ENABLED = "gemRemovalCheckEnabled";
   static SETTING_REMOVAL_CHECK_TYPE = "gemRemovalCheckType";
   static SETTING_REMOVAL_CHECK_DC_MODE = "gemRemovalCheckDcMode";
@@ -86,6 +101,12 @@ export class ModuleSettings {
   static SETTING_GEM_FORMULA_LAYOUT = "gemFormulaLayout";
   static SETTING_GEM_FORMULA_SHOW_IMAGE = "gemFormulaShowImage";
   static SETTING_SOCKET_TAB_LAYOUT = "socketTabLayout";
+  /** The module windows' theme (UiThemeService). The default is the look the windows had before themes. */
+  static SETTING_UI_THEME = "uiTheme";
+  static UI_THEME_DEFAULT = "verdant";
+  /** No theme attribute: Foundry's own look. */
+  static UI_THEME_FOUNDRY = "foundry";
+  static UI_THEMES = Object.freeze(["verdant", "obsidian", "ruby", "sapphire", "amethyst", "amber", "aquamarine", "forge", "penumbra", "fey", "parchment", "moonstone", "rosequartz", "celestial", "jade", "hc-dark", "hc-light"]);
   static GEM_FORMULA_LAYOUT_CURRENT = "current";
   static GEM_FORMULA_LAYOUT_INLINE = "inline";
   static GEM_FORMULA_LAYOUT_TOOLTIP = "tooltip";
@@ -178,6 +199,40 @@ export class ModuleSettings {
     return val < 0 ? Infinity : val;
   }
 
+  /** @returns {Record<string, number>} Type limits that are set; -1 is unlimited. */
+  static getItemTypeMaxSockets() {
+    return ModuleSettings.#normalizeTypeLimits(
+      ModuleSettings.#getRegistered(ModuleSettings.SETTING_ITEM_TYPE_MAX_SOCKETS, {})
+    );
+  }
+
+  /** @returns {Record<string, Record<string, number>>} Subtype limits that are set, by type. */
+  static getItemSubtypeMaxSockets() {
+    return ModuleSettings.#normalizeSubtypeLimits(
+      ModuleSettings.#getRegistered(ModuleSettings.SETTING_ITEM_SUBTYPE_MAX_SOCKETS, {})
+    );
+  }
+
+  /**
+   * Stores the type limits. Empty or invalid values are dropped, so the type inherits.
+   * @param {Record<string, unknown>} limits
+   */
+  static async setItemTypeMaxSockets(limits = {}) {
+    const cleaned = ModuleSettings.#normalizeTypeLimits(limits);
+    await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_ITEM_TYPE_MAX_SOCKETS, cleaned);
+    return cleaned;
+  }
+
+  /**
+   * Stores the subtype limits. Empty or invalid values are dropped, so the subtype inherits.
+   * @param {Record<string, Record<string, unknown>>} limits
+   */
+  static async setItemSubtypeMaxSockets(limits = {}) {
+    const cleaned = ModuleSettings.#normalizeSubtypeLimits(limits);
+    await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_ITEM_SUBTYPE_MAX_SOCKETS, cleaned);
+    return cleaned;
+  }
+
   static shouldDeleteGemOnRemoval() {
     return game.settings.get(Constants.MODULE_ID, ModuleSettings.SETTING_DELETE_ON_REMOVE);
   }
@@ -185,6 +240,117 @@ export class ModuleSettings {
   /** Whether players see socketed gems masked while their identity is unknown. */
   static shouldConcealUnidentifiedGems() {
     return ModuleSettings.#getRegistered(ModuleSettings.SETTING_CONCEAL_UNIDENTIFIED, true) !== false;
+  }
+
+  /** What players see of a gem's events: "hidden" (default) or "readonly". Only GMs edit them. */
+  static getGemEventsPlayerVisibility() {
+    const value = ModuleSettings.#getRegistered(
+      ModuleSettings.SETTING_GEM_EVENTS_PLAYER_VISIBILITY,
+      ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN
+    );
+    return value === ModuleSettings.GEM_EVENTS_PLAYER_READONLY
+      ? ModuleSettings.GEM_EVENTS_PLAYER_READONLY
+      : ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN;
+  }
+
+  /**
+   * "approved" (default), "all" or "off"; anything else reads as the default.
+   * A value a GM did not write reads as "off" (see #gmWritten). A GM's write
+   * of either the mode or the approvals stores both, so a mode missing while
+   * the approvals exist was deleted, which a non-GM may do too: "off".
+   */
+  static getGemEventScriptMode() {
+    const deleted = !ModuleSettings.#worldSetting(ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE)
+      && Boolean(ModuleSettings.#worldSetting(ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS));
+    const value = ModuleSettings.#gmWritten(
+      ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE,
+      deleted ? "off" : ModuleSettings.DEFAULT_GEM_EVENT_SCRIPT_MODE,
+      "off"
+    );
+    return ModuleSettings.GEM_EVENT_SCRIPT_MODES.includes(value) ? value : ModuleSettings.DEFAULT_GEM_EVENT_SCRIPT_MODE;
+  }
+
+  /** The approved script texts as stored now, strings only; none when a GM did not write the list (see #gmWritten). */
+  static getGemEventApprovedScripts() {
+    const list = ModuleSettings.#gmWritten(ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS, [], []);
+    return Array.isArray(list) ? list.filter((entry) => typeof entry === "string") : [];
+  }
+
+  /**
+   * Sets the gem script mode as this GM (see #setAsGm). Resolves to whether
+   * the mode now reads as `value`.
+   */
+  static async setGemEventScriptMode(value) {
+    if (!ModuleSettings.GEM_EVENT_SCRIPT_MODES.includes(value)) return false;
+    // The list is stored with the mode, so deleting only the mode reads as "off" (getGemEventScriptMode).
+    if (game.user?.isGM === true && !ModuleSettings.#worldSetting(ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS)) {
+      await ModuleSettings.#setAsGm(ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS, [], []);
+    }
+    await ModuleSettings.#setAsGm(ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE, value, "off");
+    return ModuleSettings.getGemEventScriptMode() === value;
+  }
+
+  /**
+   * Stores the approved script texts as this GM (see #setAsGm);
+   * GemEventScriptTrust is its only writer. The mode is stored first when it
+   * never was, so the list never exists without it (getGemEventScriptMode).
+   */
+  static async setGemEventApprovedScripts(list) {
+    if (game.user?.isGM !== true) return;
+    if (!ModuleSettings.#worldSetting(ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE)) {
+      await ModuleSettings.#setAsGm(ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE, ModuleSettings.getGemEventScriptMode(), "off");
+    }
+    await ModuleSettings.#setAsGm(ModuleSettings.SETTING_GEM_EVENT_APPROVED_SCRIPTS, list, []);
+  }
+
+  /**
+   * Writes a setting read through #gmWritten so that it counts: by a GM, and
+   * stamped as this GM's write. Foundry skips an update that changes nothing,
+   * keeping the last writer, so a value a non-GM stored cannot be taken over
+   * by writing it again: it is first set to `strictest` (no script runs),
+   * then to `value`. Between the two writes the world is only ever stricter.
+   */
+  static async #setAsGm(key, value, strictest) {
+    if (game.user?.isGM !== true) return;
+    const sameAsStored = JSON.stringify(game.settings.get(Constants.MODULE_ID, key)) === JSON.stringify(value);
+    const document = ModuleSettings.#worldSetting(key);
+    if (sameAsStored && document && ModuleSettings.#writtenByGm(document)) return;
+    if (sameAsStored && document && JSON.stringify(value) !== JSON.stringify(strictest)) {
+      await game.settings.set(Constants.MODULE_ID, key, strictest);
+    }
+    await game.settings.set(Constants.MODULE_ID, key, value);
+  }
+
+  /**
+   * A world setting that only counts when a GM wrote it. Foundry lets any
+   * role with "Modify configuration settings" write world settings, and a
+   * module cannot restrict that on the server; but the server stamps who
+   * wrote a setting last (`_stats.lastModifiedBy`, which clients cannot set).
+   * So: never written → `fallback`; last written by a GM → its value; by
+   * anyone else, or by a user who no longer exists → `untrusted`.
+   */
+  static #gmWritten(key, fallback, untrusted) {
+    if (!ModuleSettings.#isSettingRegistered(key)) return fallback;
+    const document = ModuleSettings.#worldSetting(key);
+    if (!document) return fallback;
+    if (!ModuleSettings.#writtenByGm(document)) return untrusted;
+    return game.settings.get(Constants.MODULE_ID, key) ?? fallback;
+  }
+
+  /**
+   * The stored Setting document of one of this module's world settings, or
+   * null before it is first written. Foundry finds it by key in the world's
+   * settings (a scan); only the inline script checks read it.
+   */
+  static #worldSetting(key) {
+    return game.settings.storage?.get?.("world")?.getSetting?.(`${Constants.MODULE_ID}.${key}`) ?? null;
+  }
+
+  /** Whether a GM wrote `document` last, by the server's stamp; a writer no longer in the world is not. */
+  static #writtenByGm(document) {
+    const authorId = document?._stats?.lastModifiedBy ?? null;
+    const author = game.users?.get?.(authorId) ?? (authorId && game.user?.id === authorId ? game.user : null);
+    return author?.isGM === true;
   }
 
   // Gem removal check ----------------------------------------------------------
@@ -395,6 +561,30 @@ export class ModuleSettings {
       .sort((a, b) => a.label.localeCompare(b.label, game?.i18n?.lang ?? undefined));
   }
 
+  /**
+   * Subtypes the system defines for an item type (dnd5e `system.type.value`).
+   * @param {string} type
+   * @returns {{ value: string, label: string }[]} Empty when the type has none.
+   */
+  static getAvailableItemSubtypes(type) {
+    const typeKey = String(type ?? "").trim().toLowerCase();
+    let categories = {};
+    try {
+      categories = CONFIG?.Item?.dataModels?.[typeKey]?.itemCategories ?? {};
+    } catch (error) {
+      console.warn(`${Constants.MODULE_ID} | Could not read the subtypes of item type "${typeKey}".`, error);
+    }
+    if (!categories || typeof categories !== "object") return [];
+
+    return Object.entries(categories)
+      .map(([key, source]) => {
+        const value = String(key ?? "").trim();
+        return value ? { value, label: ModuleSettings.#resolveItemTypeLabel(source, value) } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.label.localeCompare(b.label, game?.i18n?.lang ?? undefined));
+  }
+
   // Layout ---------------------------------------------------------------------
 
   static shouldUseGemRollLayout() {
@@ -492,6 +682,53 @@ export class ModuleSettings {
       ? value
       : ModuleSettings.SOCKET_TAB_LAYOUT_LIST;
   }
+
+  /** A known theme id, or the default one. */
+  static normalizeUiTheme(value) {
+    const id = String(value ?? "").trim().toLowerCase();
+    return id === ModuleSettings.UI_THEME_FOUNDRY || ModuleSettings.UI_THEMES.includes(id) ? id : ModuleSettings.UI_THEME_DEFAULT;
+  }
+
+  static getUiTheme() {
+    return ModuleSettings.normalizeUiTheme(ModuleSettings.#getRegistered(ModuleSettings.SETTING_UI_THEME, ModuleSettings.UI_THEME_DEFAULT));
+  }
+
+  /** The theme picker's groups, in order: Foundry's own look, then the themes by kind. */
+  static UI_THEME_GROUPS = Object.freeze([
+    Object.freeze({ id: "foundry", themes: Object.freeze(["foundry"]) }),
+    Object.freeze({ id: "dark", themes: Object.freeze(["verdant", "obsidian", "ruby", "sapphire", "amethyst", "amber", "aquamarine", "forge", "penumbra", "fey"]) }),
+    Object.freeze({ id: "light", themes: Object.freeze(["parchment", "moonstone", "rosequartz", "celestial", "jade"]) }),
+    Object.freeze({ id: "contrast", themes: Object.freeze(["hc-dark", "hc-light"]) })
+  ]);
+
+  /** `[{ value, label }]`: the themes, then Foundry's own look. */
+  static getUiThemeChoices() {
+    return [...ModuleSettings.UI_THEMES, ModuleSettings.UI_THEME_FOUNDRY].map((value) => ({
+      value,
+      label: Constants.localize(`SCSockets.Settings.UiTheme.Choices.${value}`, ModuleSettings.#UI_THEME_LABELS[value] ?? value)
+    }));
+  }
+
+  static #UI_THEME_LABELS = Object.freeze({
+    "verdant": "SC Verdant",
+    "obsidian": "Obsidian",
+    "ruby": "Ruby",
+    "sapphire": "Sapphire",
+    "amethyst": "Amethyst",
+    "amber": "Amber",
+    "aquamarine": "Aquamarine",
+    "forge": "Forge",
+    "penumbra": "Penumbra",
+    "fey": "Fey Twilight",
+    "parchment": "Parchment",
+    "moonstone": "Moonstone",
+    "rosequartz": "Rose Quartz",
+    "celestial": "Celestial",
+    "jade": "Jade",
+    "hc-dark": "High contrast dark",
+    "hc-light": "High contrast light",
+    foundry: "Foundry default"
+  });
 
   static shouldUseSocketTabGridLayout() {
     return ModuleSettings.getSocketTabLayout() === ModuleSettings.SOCKET_TAB_LAYOUT_GRID;
@@ -695,6 +932,35 @@ export class ModuleSettings {
       cleaned.push(normalized);
     }
     return cleaned;
+  }
+
+  static #normalizeTypeLimits(value) {
+    const limits = {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return limits;
+    for (const [type, raw] of Object.entries(value)) {
+      const typeKey = String(type ?? "").trim().toLowerCase();
+      const limit = normalizeSocketLimit(raw);
+      if (typeKey && limit !== null) limits[typeKey] = limit;
+    }
+    return limits;
+  }
+
+  static #normalizeSubtypeLimits(value) {
+    const limits = {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return limits;
+    for (const [type, subtypes] of Object.entries(value)) {
+      const typeKey = String(type ?? "").trim().toLowerCase();
+      if (!typeKey || !subtypes || typeof subtypes !== "object" || Array.isArray(subtypes)) continue;
+      const typeLimits = {};
+      for (const [subtype, raw] of Object.entries(subtypes)) {
+        // Subtype keys keep their case: dnd5e uses keys such as "simpleM".
+        const subtypeKey = String(subtype ?? "").trim();
+        const limit = normalizeSocketLimit(raw);
+        if (subtypeKey && limit !== null) typeLimits[subtypeKey] = limit;
+      }
+      if (Object.keys(typeLimits).length) limits[typeKey] = typeLimits;
+    }
+    return limits;
   }
 
   static #isDisallowedSocketableType(type) {

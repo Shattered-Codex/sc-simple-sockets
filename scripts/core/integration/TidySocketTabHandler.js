@@ -4,6 +4,7 @@ import { SocketGemSheetService } from "../services/SocketGemSheetService.js";
 import { SocketSlotConfigService } from "../services/SocketSlotConfigService.js";
 import { SocketSlotConfigApp } from "../ui/SocketSlotConfigApp.js";
 import { SocketTooltipUI } from "../ui/SocketTooltipUI.js";
+import { SocketLimitOverrideUI } from "../ui/SocketLimitOverrideUI.js";
 import { DragHelper } from "../../helpers/DragHelper.js";
 import { DialogHelper } from "../../helpers/DialogHelper.js";
 import { ModuleSettings } from "../settings/ModuleSettings.js";
@@ -27,6 +28,10 @@ export class TidySocketTabHandler {
   static bind(tabContents, sheet) {
     TidySocketTabHandler.#ensureSocketActionHandlers(tabContents, sheet);
     TidySocketTabHandler.#bindExpansionToggle(tabContents);
+    SocketLimitOverrideUI.bind(tabContents, {
+      getItem: () => ItemSheetSync.syncSheetDocument(sheet, sheet.item),
+      onSaved: () => TidySocketTabHandler.refresh(tabContents, sheet)
+    });
     DragHelper.bindDropZones(
       tabContents,
       '[data-dropzone="socket-slot"]',
@@ -282,7 +287,11 @@ export class TidySocketTabHandler {
     setExpanded(table.dataset.scExpanded !== "false");
 
     header.addEventListener("click", (event) => {
-      if (event.target.closest("[data-action]") || event.target.closest(".tidy-table-button")) return;
+      if (
+        event.target.closest("[data-action]")
+        || event.target.closest(".tidy-table-button")
+        || event.target.closest(".sc-sockets-limit")
+      ) return;
       const expanded = table.dataset.scExpanded !== "false";
       setExpanded(!expanded);
     });

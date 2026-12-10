@@ -1,59 +1,103 @@
 /* =========================================================
    SC – Simple Sockets · unified configuration window
-   Shattered Codex design system — theme: verdant.
-   Tokens mirror styles.css from the design guide project;
-   everything is scoped under .sc-config-theme so other
-   modules (and core Foundry) are unaffected.
+   Shattered Codex design system. Everything is scoped under
+   .sc-config-theme so other modules (and core Foundry) are
+   unaffected.
+
+   UI themes (setting "uiTheme"): the --sc-* tokens below take
+   Foundry's own colours by default, and the --sct-* tokens of
+   css/sc-themes.css when an SC theme is on. This window follows
+   the theme chosen in its own select, before Save (a preview,
+   with no script); without the select it follows the saved
+   theme on <body>. The gate is a :where(), so the window chrome
+   keeps its specificity and order.
    ========================================================= */
 
+/* Foundry default (no SC theme): Foundry's own colours, light or dark. */
 .sc-config-theme {
-  /* --- Theme: Verdant --------------------------------------- */
-  --sc-accent:        #1fa971;
-  --sc-accent-soft:   #1fa97122;
-  --sc-accent-dim:    #14573e;
+  --sc-accent:        var(--color-warm-1);
+  --sc-accent-soft:   color-mix(in srgb, var(--sc-accent) 13.33%, transparent);
+  --sc-accent-dim:    var(--color-warm-3);
 
-  /* --- Surfaces --------------------------------------------- */
-  --sc-bg:            #15181a;
-  --sc-bg-1:          #1b1f22;
-  --sc-bg-2:          #232830;
-  --sc-bg-3:          #2c333b;
-  --sc-bg-hover:      #2f3741;
+  --sc-bg:            transparent;
+  --sc-bg-1:          color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  --sc-bg-2:          color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+  --sc-bg-3:          color-mix(in srgb, var(--color-text-primary) 11%, transparent);
+  --sc-bg-hover:      color-mix(in srgb, var(--color-text-primary) 14%, transparent);
 
-  /* --- Borders ---------------------------------------------- */
-  --sc-border:        #2e353d;
-  --sc-border-soft:   #232a32;
-  --sc-border-strong: #4a5560;
+  --sc-border:        var(--color-border);
+  --sc-border-soft:   color-mix(in srgb, var(--color-border) 60%, transparent);
+  --sc-border-strong: color-mix(in srgb, var(--color-text-primary) 45%, transparent);
 
-  /* --- Text ------------------------------------------------- */
-  --sc-text:          #e6e8ea;
-  --sc-text-dim:      #9aa3ad;
-  --sc-text-mute:     #6b7480;
-  --sc-text-on-acc:   #06231a;
+  --sc-text:          var(--color-text-primary);
+  --sc-text-dim:      var(--color-text-secondary);
+  --sc-text-mute:     var(--color-text-subtle);
+  --sc-text-on-acc:   var(--color-cool-5);
 
-  /* --- Status ----------------------------------------------- */
-  --sc-danger:        #c94f4f;
-  --sc-warn:          #d09b3c;
-  --sc-warn-soft:     #d09b3c22;
-  --sc-success:       #4ab87a;
-  --sc-success-soft:  #4ab87a22;
-  --sc-info:          #4a8cd1;
-  --sc-info-soft:     #4a8cd122;
+  --sc-danger:        color-mix(in srgb, var(--color-level-error) 50%, white);
+  --sc-warn:          var(--color-level-warning);
+  --sc-warn-soft:     color-mix(in srgb, var(--sc-warn) 13.33%, transparent);
+  --sc-success:       var(--color-level-success);
+  --sc-success-soft:  color-mix(in srgb, var(--sc-success) 13.33%, transparent);
+  --sc-info:          var(--color-level-info);
+  --sc-info-soft:     color-mix(in srgb, var(--sc-info) 13.33%, transparent);
 
-  /* --- Shape / depth / type --------------------------------- */
   --sc-radius-sm:     4px;
   --sc-radius:        6px;
   --sc-radius-lg:     10px;
   --sc-density:       1;
   --sc-shadow-lg:     0 18px 48px rgba(0, 0, 0, 0.55);
   --sc-glow-accent:   0 0 0 1px var(--sc-accent), 0 0 16px var(--sc-accent-soft);
+  --sc-font-display:  var(--font-primary);
+  --sc-font-body:     var(--font-primary);
+  --sc-font-mono:     var(--font-monospace, ui-monospace, monospace);
+}
+
+/* Foundry's light theme. Its warm-1 and its level colours are made for dark grounds (and for
+   white text on the notification bars): on parchment they fall under 4.5:1 as text. Here the accent
+   is the darker warm-3 with warm-1 as its hover, and the level colours are darkened to 4.5:1. */
+.sc-config-theme:where(.theme-light, .theme-light :not(.theme-dark)) {
+  --sc-accent:        var(--color-warm-3);
+  --sc-accent-dim:    var(--color-warm-1);
+  --sc-text-on-acc:   var(--color-light-1);
+  --sc-danger:        color-mix(in srgb, var(--color-level-error) 70%, black);
+  --sc-warn:          color-mix(in srgb, var(--color-level-warning) 40%, black);
+  --sc-success:       color-mix(in srgb, var(--color-level-success) 50%, black);
+  --sc-info:          color-mix(in srgb, var(--color-level-info) 45%, black);
+}
+
+/* An SC theme: its tokens (same specificity as the blocks above, and later, so it wins). */
+/* Each token falls back to SC Verdant: should css/sc-themes.css be missing (a world not relaunched
+   since the module gained it, or a failed load), these windows stay Verdant, never transparent. */
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))) {
+  --sc-accent:        var(--sct-accent, #1fa971);
+  --sc-accent-dim:    var(--sct-accent-dim, #14573e);
+  --sc-bg:            var(--sct-bg, #15181a);
+  --sc-bg-1:          var(--sct-bg-1, #1b1f22);
+  --sc-bg-2:          var(--sct-bg-2, #232830);
+  --sc-bg-3:          var(--sct-bg-3, #2c333b);
+  --sc-bg-hover:      var(--sct-bg-hover, #2f3741);
+  --sc-border:        var(--sct-border, #2e353d);
+  --sc-border-soft:   var(--sct-border-soft, #232a32);
+  --sc-border-strong: var(--sct-border-strong, #606b76);
+  --sc-text:          var(--sct-text, #e6e8ea);
+  --sc-text-dim:      var(--sct-text-dim, #9aa3ad);
+  --sc-text-mute:     var(--sct-text-mute, #87909c);
+  --sc-text-on-acc:   var(--sct-text-on-acc, #06231a);
+  --sc-danger:        var(--sct-danger, #e26b60);
+  --sc-warn:          var(--sct-warn, #d09b3c);
+  --sc-success:       var(--sct-success, #4ab87a);
+  --sc-info:          var(--sct-info, #5893d1);
   --sc-font-display:  "Cinzel", "IM Fell English SC", "Trajan Pro", serif;
   --sc-font-body:     "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --sc-font-mono:     "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+  /* Native controls and scrollbars follow the theme (dark or light), whatever Foundry's theme is. */
+  color-scheme: var(--sct-scheme, dark);
 }
 
-/* === Window chrome ======================================== */
+/* === Window chrome (SC themes only) ====================== */
 
-.sc-config-theme.application {
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application {
   background: var(--sc-bg);
   border: 1px solid var(--sc-border);
   border-radius: var(--sc-radius-lg);
@@ -69,7 +113,7 @@
   min-height: 0;
 }
 
-.sc-config-theme.application .window-header {
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header {
   background: var(--sc-bg-2);
   border-top: 2px solid var(--sc-accent);
   border-bottom: 1px solid var(--sc-border);
@@ -79,15 +123,18 @@
 }
 
 .sc-config-theme .window-content {
-  background: var(--sc-bg);
-  color: var(--sc-text);
   padding: 0;
 }
 
-.sc-config-theme.application .window-header button,
-.sc-config-theme.application .window-header .header-button,
-.sc-config-theme.application .window-header .header-control,
-.sc-config-theme.application .window-header .window-control {
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))) .window-content {
+  background: var(--sc-bg);
+  color: var(--sc-text);
+}
+
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header button,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-button,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-control,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .window-control {
   min-height: 1.8rem;
   width: 1.8rem;
   height: 1.8rem;
@@ -99,23 +146,31 @@
   box-shadow: none;
 }
 
-.sc-config-theme.application .window-header button:hover,
-.sc-config-theme.application .window-header button:focus-visible,
-.sc-config-theme.application .window-header .header-button:hover,
-.sc-config-theme.application .window-header .header-button:focus-visible,
-.sc-config-theme.application .window-header .header-control:hover,
-.sc-config-theme.application .window-header .header-control:focus-visible,
-.sc-config-theme.application .window-header .window-control:hover,
-.sc-config-theme.application .window-header .window-control:focus-visible {
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header button:hover,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header button:focus-visible,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-button:hover,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-button:focus-visible,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-control:hover,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-control:focus-visible,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .window-control:hover,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .window-control:focus-visible {
   border: 0;
   background: var(--sc-bg-hover);
   color: var(--sc-text);
   box-shadow: none;
 }
 
+/* Foundry paints the title in its light-1, made for its dark header: a light theme sets its own. */
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .window-title {
+  color: var(--sct-header-text, var(--color-light-1));
+}
+
 /* === Shell layout ========================================= */
 
 .sc-config {
+  /* The rail and the type table follow the window, not the viewport: a narrow
+     window can sit on a wide screen. */
+  container: sc-config / inline-size;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -129,7 +184,7 @@
 .sc-config__body {
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
+  grid-template-columns: 212px minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -138,11 +193,13 @@
 }
 
 /* === Sidebar rail (archetype B) =========================== */
+/* Same rail as SC Combat Wheel (.scw-config__rail / .scw-config__tab) and the
+   shared module-ui guide: 212px, tabs at least 38px tall, 13px labels. */
 
 .sc-config__rail {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   padding: calc(8px * var(--sc-density));
   background: var(--sc-bg-1);
   border-right: 1px solid var(--sc-border);
@@ -153,14 +210,19 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: calc(8px * var(--sc-density)) 10px;
+  /* Foundry gives every button one fixed line height: a tab grows with its padding. */
+  height: auto;
+  min-height: 38px;
+  margin: 0;
+  padding: calc(10px * var(--sc-density)) 12px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--sc-radius);
+  box-shadow: none;
   color: var(--sc-text-dim);
-  font: 600 12px/1.2 var(--sc-font-body);
+  font: 600 13px/1.25 var(--sc-font-body);
   text-align: left;
   cursor: pointer;
   transition: background 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
@@ -183,8 +245,8 @@
 }
 
 .sc-config__tab i {
-  width: 14px;
-  font-size: 12px;
+  width: 16px;
+  font-size: 14px;
   text-align: center;
 }
 
@@ -337,7 +399,7 @@
   height: calc(32px * var(--sc-density));
   padding: 0 10px;
   background: var(--sc-bg-3);
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--sc-border-strong);
   border-radius: var(--sc-radius);
   color: var(--sc-text);
   font: 13px var(--sc-font-body);
@@ -363,8 +425,9 @@
   box-shadow: var(--sc-glow-accent);
 }
 
+/* Placeholders sit on bg-3 fields: text-dim keeps them at 4.5:1. */
 .sc-config .sc-input::placeholder {
-  color: var(--sc-text-mute);
+  color: var(--sc-text-dim);
 }
 
 .sc-config .sc-select-wrap {
@@ -377,12 +440,19 @@
   height: calc(32px * var(--sc-density));
   padding: 0 30px 0 10px;
   background: var(--sc-bg-3);
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--sc-border-strong);
   border-radius: var(--sc-radius);
   color: var(--sc-text);
   font: 13px var(--sc-font-body);
   appearance: none;
   transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+/* Options and groups take Foundry's --color-select-option-bg, which is near white on its light
+   theme: in an SC theme they take the theme's surface and text, so the list reads on either client. */
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))) .sc-config .sc-select :is(option, optgroup) {
+  background: var(--sc-bg-2);
+  color: var(--sc-text);
 }
 
 .sc-config .sc-select:focus {
@@ -426,7 +496,7 @@
   align-items: center;
   justify-content: center;
   background: var(--sc-bg-3);
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--sc-border-strong);
   border-radius: var(--sc-radius-sm);
   color: transparent;
   font-size: 10px;
@@ -498,6 +568,298 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+/* The type table closes the Socket rules tab, under the default limit row. */
+.sc-config__type-table {
+  margin-top: calc(10px * var(--sc-density));
+}
+
+.sc-config__subhead {
+  margin: 0 0 2px;
+  border: 0;
+  font: 600 12.5px/1.3 var(--sc-font-body);
+  color: var(--sc-text);
+}
+
+/* === Item type limits: one table (type · max · source · subtypes) === */
+
+/* Every row is its own grid on the same tracks, so the columns line up. Under
+   ~560px of table width, Source and Subtypes move to a second line. */
+.sc-config-limits {
+  --sc-limits-cols: minmax(0, 1fr) 84px 132px 184px;
+  container: sc-config-limits / inline-size;
+  display: flex;
+  flex-direction: column;
+  background: var(--sc-bg);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  overflow: hidden;
+}
+
+.sc-config-limits__head,
+.sc-config-limits__row {
+  display: grid;
+  grid-template-columns: var(--sc-limits-cols);
+  grid-template-areas: "name max source subtypes";
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.sc-config-limits__head {
+  min-height: 28px;
+  padding: 0 12px;
+  background: var(--sc-bg-1);
+  border-bottom: 1px solid var(--sc-border);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sc-text-dim);
+}
+
+.sc-config-limits__head > :nth-child(2),
+.sc-config-limits__head > :nth-child(4) {
+  text-align: right;
+}
+
+.sc-config-limits__group {
+  border-bottom: 1px solid var(--sc-border-soft);
+  transition: background 120ms ease-out;
+}
+
+.sc-config-limits__group:last-child {
+  border-bottom: 0;
+}
+
+.sc-config-limits__group:has(> .sc-config-limits__row input[data-type-value]:checked) {
+  background: color-mix(in srgb, var(--sc-accent) 6%, transparent);
+}
+
+.sc-config-limits__row {
+  min-height: 42px;
+  padding: 4px 12px 4px 2px;
+}
+
+/* The choice keeps its checkbox look but drops its own card: the row is the card. */
+.sc-config .sc-config-limits__choice {
+  grid-area: name;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+}
+
+.sc-config .sc-config-limits__choice:hover,
+.sc-config .sc-config-limits__choice:has(input:checked) {
+  background: transparent;
+}
+
+.sc-config .sc-config-limits__input {
+  grid-area: max;
+  width: 100%;
+  height: calc(28px * var(--sc-density));
+}
+
+/* Inherited values are placeholders: keep them visibly quieter than a set value. */
+.sc-config .sc-config-limits__input::placeholder {
+  color: var(--sc-text-dim);
+  font-style: italic;
+  opacity: 1;
+}
+
+.sc-config .sc-config-limits__input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sc-config .sc-config-limits__input:invalid,
+.sc-config .sc-config-limits__input[aria-invalid="true"] {
+  border-color: var(--sc-danger);
+}
+
+/* Source: every label is rendered, and the row's data-limit-source picks one. */
+.sc-config-limits__source {
+  grid-area: source;
+  display: flex;
+  min-width: 0;
+}
+
+/* An unchecked type shows no source. The cell itself stays rendered and empty:
+   a field's aria-describedby would read every label of a hidden cell. */
+.sc-config-limits__group.is-disabled .sc-config-limits__source > .sc-config-source {
+  display: none;
+}
+
+.sc-config-source {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--sc-border);
+  border-radius: 999px;
+  color: var(--sc-text-dim);
+  font: 600 11px/1 var(--sc-font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-config-source i {
+  font-size: 10px;
+  color: var(--sc-text-mute);
+}
+
+.sc-config-source--own {
+  background: var(--sc-accent-soft);
+  border-color: color-mix(in srgb, var(--sc-accent) 40%, transparent);
+  color: var(--sc-accent);
+}
+
+.sc-config-source--unlimited {
+  background: var(--sc-info-soft);
+  border-color: var(--sc-info);
+  color: var(--sc-text);
+}
+
+[data-limit-source="own"] > .sc-config-limits__source > .sc-config-source--own,
+[data-limit-source="unlimited"] > .sc-config-limits__source > .sc-config-source--unlimited,
+[data-limit-source="type"] > .sc-config-limits__source > .sc-config-source--type,
+[data-limit-source="default"] > .sc-config-limits__source > .sc-config-source--default {
+  display: inline-flex;
+}
+
+/* Subtypes: "7 subtypes · 1 own" opens the subtype rows. */
+.sc-config .sc-config-limits__toggle {
+  grid-area: subtypes;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  background: var(--sc-bg-2);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  box-shadow: none;
+  color: var(--sc-text);
+  font: 600 11.5px/1 var(--sc-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease-out, border-color 120ms ease-out;
+}
+
+.sc-config .sc-config-limits__toggle:hover {
+  background: var(--sc-bg-hover);
+}
+
+.sc-config .sc-config-limits__toggle:focus-visible {
+  outline: 2px solid var(--sc-accent);
+  outline-offset: 1px;
+}
+
+.sc-config .sc-config-limits__toggle i {
+  font-size: 10px;
+  color: var(--sc-text-dim);
+  transition: transform 120ms ease-out;
+}
+
+.sc-config .sc-config-limits__toggle[aria-expanded="true"] i {
+  transform: rotate(180deg);
+}
+
+.sc-config-limits__own {
+  color: var(--sc-accent);
+}
+
+.sc-config-limits__own::before {
+  content: "·";
+  margin-right: 6px;
+  color: var(--sc-text-dim);
+}
+
+.sc-config-limits__own[hidden] {
+  display: none;
+}
+
+.sc-config-limits__subtypes {
+  display: flex;
+  flex-direction: column;
+  background: var(--sc-bg-1);
+  border-top: 1px solid var(--sc-border-soft);
+}
+
+.sc-config-limits__subtypes[hidden] {
+  display: none;
+}
+
+.sc-config-limits__row--subtype {
+  min-height: 34px;
+  padding-left: 36px;
+  border-bottom: 1px solid var(--sc-border-soft);
+}
+
+.sc-config-limits__row--subtype:last-child {
+  border-bottom: 0;
+}
+
+.sc-config-limits__sublabel {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--sc-text-dim);
+}
+
+.sc-config-limits__group.is-disabled .sc-config-limits__sublabel {
+  color: var(--sc-text-mute);
+}
+
+/* Narrow table: Source and Subtypes move under the name, each in its own cell,
+   so the button never covers the label. Below 380px they take a line each. */
+@container sc-config-limits (max-width: 560px) {
+  .sc-config-limits__head,
+  .sc-config-limits__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name max"
+      "source subtypes";
+  }
+
+  .sc-config .sc-config-limits__input {
+    justify-self: end;
+    width: 84px;
+  }
+
+  .sc-config-limits__head > :nth-child(n + 3) {
+    display: none;
+  }
+
+  /* Line the label up with the type name, past the checkbox. */
+  .sc-config-limits__row:not(.sc-config-limits__row--subtype) > .sc-config-limits__source {
+    padding-left: 10px;
+  }
+}
+
+@container sc-config-limits (max-width: 380px) {
+  .sc-config-limits__head,
+  .sc-config-limits__row {
+    grid-template-columns: minmax(0, 1fr) 84px;
+    grid-template-areas:
+      "name max"
+      "source source"
+      "subtypes subtypes";
+  }
+
+  .sc-config .sc-config-limits__toggle {
+    justify-self: start;
+    margin-left: 10px;
+  }
 }
 
 /* === Custom subtype manager =============================== */
@@ -714,7 +1076,7 @@
 
 /* === Narrow windows: rail collapses to icons ============== */
 
-@media (max-width: 640px) {
+@container sc-config (max-width: 640px) {
   .sc-config__body {
     grid-template-columns: 52px minmax(0, 1fr);
   }
@@ -745,17 +1107,111 @@
   }
 }
 
+/* === Window theme (Display tab) =========================== */
+/* The select previews the chosen theme on this window before Save (css/sc-themes.css).
+   The sample shows the parts a dialog of the module adds: title, chips and its two buttons. */
+
+.sc-config-row--theme .sc-select { min-width: 220px; }
+
+.sc-config-theme-scope {
+  margin-inline-start: 6px;
+  padding: 1px 8px;
+  vertical-align: 1px;
+  font-size: 10.5px;
+}
+
+.sc-config-theme-sample {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  background: var(--sc-bg-1);
+  color: var(--sc-text);
+  font-size: 12px;
+}
+
+.sc-config-theme-sample__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--sc-font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.sc-config-theme-sample__title i { color: var(--sc-accent); }
+
+.sc-config-theme-sample__chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--sc-accent-soft);
+  color: var(--sc-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sc-config-theme-sample__chip--danger {
+  border: 1px solid var(--sc-danger);
+  background: transparent;
+  color: var(--sc-danger);
+}
+
+.sc-config-theme-sample__buttons {
+  display: inline-flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.sc-config-theme-sample__button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  background: var(--sc-bg-2);
+  color: var(--sc-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sc-config-theme-sample__button--primary {
+  border-color: var(--sc-accent);
+  background: var(--sc-accent);
+  color: var(--sc-text-on-acc);
+}
+
 /* === Community links strip (Foundry settings sidebar) ===== */
 /* Injected at the end of the module's own settings section, so it is styled
    outside the .sc-config-theme scope that covers the configuration window. */
 
 .sc-sockets-community-links {
+  /* Named container: the buttons stack when the strip itself is narrow
+     (see the @container rule below), whatever the window width. */
+  container: sc-sockets-community-links / inline-size;
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 0.5rem;
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--color-border-light-tertiary, rgba(255, 255, 255, 0.1));
+}
+
+.sc-sockets-community-note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0.6rem 0 0;
+  color: var(--color-text-secondary, rgba(255, 255, 255, 0.65));
+  font-size: var(--font-size-12, 12px);
+  line-height: 1.4;
+  text-align: center;
 }
 
 .sc-sockets-community-links .sc-sockets-community-link {
@@ -766,13 +1222,20 @@
   gap: 0.4rem;
   width: auto;
   min-width: 0;
+  /* Foundry fixes the button height; let a long label (pt-BR "Apoiar no
+     Patreon" in a narrow window) take a second line instead of being cut.
+     The strip stretches its buttons, so all three keep the same height. */
+  height: auto;
+  min-height: var(--button-size);
+  padding-block: 0.25rem;
   line-height: 1.6;
-  white-space: nowrap;
 }
 
 .sc-sockets-community-links .sc-sockets-community-link span {
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .sc-sockets-community-links .sc-sockets-community-link--wiki i {
@@ -789,6 +1252,15 @@
 
 .sc-sockets-community-links .sc-sockets-community-link:hover i {
   filter: brightness(1.25);
+}
+
+/* A narrow settings sidebar (about 260 px at a 540 px window) cannot fit three
+   labels side by side, even on two lines. Give each button the full row there,
+   so the three stay equal and every label reads in full on one line. */
+@container sc-sockets-community-links (width < 420px) {
+  .sc-sockets-community-links .sc-sockets-community-link {
+    flex-basis: 100%;
+  }
 }
 
 /* === Reduced motion ======================================= */

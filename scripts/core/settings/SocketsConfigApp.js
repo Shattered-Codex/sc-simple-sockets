@@ -1,6 +1,9 @@
 import { Constants } from "../Constants.js";
 import { ModuleSettings } from "./ModuleSettings.js";
+import { saveQueue, saveSelectSetting } from "./selectSettingSave.js";
 import { GemCheckService } from "../services/GemCheckService.js";
+import { SocketLimitService } from "../services/SocketLimitService.js";
+import { socketLimitFieldSource } from "../helpers/socketLimitValue.js";
 import { GemLootTypeExtension } from "../../domain/gems/GemLootTypeExtension.js";
 import { DamageRollLayoutAdapterRegistry } from "../ui/damage-roll-layout/DamageRollLayoutAdapterRegistry.js";
 
@@ -18,10 +21,9 @@ const TAB_RULES = "rules";
 const TAB_PERMISSIONS = "permissions";
 const TAB_CHECKS = "checks";
 const TAB_DISPLAY = "display";
-const TAB_TYPES = "types";
 const TAB_SUBTYPES = "subtypes";
 const TAB_ADVANCED = "advanced";
-const TAB_IDS = [TAB_RULES, TAB_PERMISSIONS, TAB_CHECKS, TAB_DISPLAY, TAB_TYPES, TAB_SUBTYPES, TAB_ADVANCED];
+const TAB_IDS = [TAB_RULES, TAB_PERMISSIONS, TAB_CHECKS, TAB_DISPLAY, TAB_SUBTYPES, TAB_ADVANCED];
 /** Tabs made only of plain setting rows, which share one panel layout. */
 const FIELD_TAB_IDS = [TAB_RULES, TAB_PERMISSIONS, TAB_CHECKS];
 
@@ -43,12 +45,24 @@ function handleFormSubmit(event, form, formData) {
 export class SocketsConfigApp extends BaseApplication {
   #inputListener;
   #keydownListener;
+  #invalidListener;
+  #revealingInvalid = false;
   #root = null;
   #activeTab = TAB_RULES;
   #baselines = {};
   #saved = false;
   #savedSelection = new Set();
   #systemSubtypes = [];
+  /** The Saves of this window, one after another. */
+  #saves = Promise.resolve();
+  /**
+   * The limits the last Save read (still waiting or writing), with each
+   * field's text: the next Save compares with and builds on them, not on the
+   * stored settings and `savedValue`, which that Save has not updated yet.
+   */
+  #pendingLimits = null;
+  /** The theme the last Save read, while it waits or writes (`{ value }`), as for the limits. */
+  #pendingTheme = null;
 
   static DEFAULT_OPTIONS = foundry.utils.mergeObject(
     foundry.utils.deepClone(super.DEFAULT_OPTIONS ?? {}),
@@ -84,6 +98,10 @@ export class SocketsConfigApp extends BaseApplication {
           event.preventDefault();
           this.removeCustomSubtypeRow(target);
         },
+        toggleTypeSubtypes(event, target) {
+          event.preventDefault();
+          this.toggleTypeSubtypes(target);
+        },
         resetActiveTab(event) {
           event.preventDefault();
           this.resetActiveTab();
@@ -107,6 +125,7 @@ export class SocketsConfigApp extends BaseApplication {
     super(options);
     this.#inputListener = (event) => this.#handleInput(event);
     this.#keydownListener = (event) => this.#handleTabKeydown(event);
+    this.#invalidListener = (event) => this.#revealInvalidField(event);
   }
 
   async _preparePartContext(partId, context = {}, options) {
@@ -118,7 +137,21 @@ export class SocketsConfigApp extends BaseApplication {
   }
 
   async _processSubmitData(_event, _form, _formData) {
-    await this.#saveAll();
+    // The form is read now, when the GM clicks Save; the writes wait for the
+    // previous Save of this window (Foundry sends a second submit without
+    // waiting for the first). The last click is written last, and closing
+    // the window while a Save waits loses nothing: its values were read.
+    const values = this.#readSave();
+    this.#pendingLimits = { typeLimits: values.typeLimits, subtypeLimits: values.subtypeLimits, texts: new Map(values.limitFields) };
+    const pending = this.#pendingLimits;
+    this.#pendingTheme = { value: values.behavior.uiTheme };
+    const pendingTheme = this.#pendingTheme;
+    const save = this.#saves.then(() => this.#writeSave(values)).finally(() => {
+      if (this.#pendingLimits === pending) this.#pendingLimits = null;
+      if (this.#pendingTheme === pendingTheme) this.#pendingTheme = null;
+    });
+    this.#saves = save.catch(() => {});
+    await save;
     return {};
   }
 
@@ -136,12 +169,15 @@ export class SocketsConfigApp extends BaseApplication {
     root.addEventListener("input", this.#inputListener);
     root.addEventListener("change", this.#inputListener);
     root.addEventListener("keydown", this.#keydownListener);
+    // `invalid` does not bubble: listen in the capture phase.
+    root.addEventListener("invalid", this.#invalidListener, true);
     this.#root = root;
 
     root
       .querySelectorAll("select[data-dynamic-description]")
       .forEach((field) => this.#updateSelectDescription(field));
     this.#refreshConditionalRows(root);
+    this.#refreshTypeLimits(root);
 
     // Remember each custom row's current key so edits can be recognized as
     // renames and carry the checked state over to the new key.
@@ -284,11 +320,8 @@ export class SocketsConfigApp extends BaseApplication {
       for (const input of panel.querySelectorAll("input[type='checkbox'][data-default-checked]")) {
         input.checked = input.dataset.defaultChecked === "true";
       }
-    } else if (this.#activeTab === TAB_TYPES) {
-      const defaults = new Set(ModuleSettings.getDefaultSocketableItemTypes());
-      for (const input of panel.querySelectorAll("input[data-type-value]")) {
-        input.checked = defaults.has(String(input.dataset.typeValue ?? "").toLowerCase());
-      }
+      // Socket rules shows the item types table too: its Reset covers it.
+      if (this.#activeTab === TAB_RULES) SocketsConfigApp.#resetItemTypes(panel);
     } else if (this.#activeTab === TAB_SUBTYPES) {
       const defaults = new Set([String(Constants.ITEM_SUBTYPE_GEM ?? "gem").toLowerCase()]);
       for (const input of panel.querySelectorAll("input[data-subtype-value]")) {
@@ -304,7 +337,20 @@ export class SocketsConfigApp extends BaseApplication {
     }
 
     this.#refreshConditionalRows();
+    // Resetting the default limit changes what the types inherit.
+    this.#refreshTypeLimits();
     this.#refreshDirtyUI();
+  }
+
+  /** The default item types checked, and no type or subtype limit: every one inherits the default limit. */
+  static #resetItemTypes(panel) {
+    const defaults = new Set(ModuleSettings.getDefaultSocketableItemTypes());
+    for (const input of panel.querySelectorAll("input[data-type-value]")) {
+      input.checked = defaults.has(String(input.dataset.typeValue ?? "").toLowerCase());
+    }
+    for (const input of panel.querySelectorAll("input[data-limit-level]")) {
+      input.value = "";
+    }
   }
 
   _onClickAction(event, target) {
@@ -321,6 +367,10 @@ export class SocketsConfigApp extends BaseApplication {
       case "removeCustomSubtype":
         event.preventDefault();
         this.removeCustomSubtypeRow(target);
+        return;
+      case "toggleTypeSubtypes":
+        event.preventDefault();
+        this.toggleTypeSubtypes(target);
         return;
       case "resetActiveTab":
         event.preventDefault();
@@ -367,7 +417,6 @@ export class SocketsConfigApp extends BaseApplication {
         { id: TAB_PERMISSIONS, icon: "fas fa-user-shield", label: strings.tabs.permissions, active: this.#activeTab === TAB_PERMISSIONS },
         { id: TAB_CHECKS, icon: "fas fa-dice-d20", label: strings.tabs.checks, active: this.#activeTab === TAB_CHECKS },
         { id: TAB_DISPLAY, icon: "fas fa-palette", label: strings.tabs.display, active: this.#activeTab === TAB_DISPLAY },
-        { id: TAB_TYPES, icon: "fas fa-link", label: strings.tabs.types, active: this.#activeTab === TAB_TYPES },
         { id: TAB_SUBTYPES, icon: "fas fa-gem", label: strings.tabs.subtypes, active: this.#activeTab === TAB_SUBTYPES },
         { id: TAB_ADVANCED, icon: "fas fa-screwdriver-wrench", label: strings.tabs.advanced, active: this.#activeTab === TAB_ADVANCED }
       ],
@@ -377,14 +426,16 @@ export class SocketsConfigApp extends BaseApplication {
           active: this.#activeTab === TAB_RULES,
           title: strings.tabs.rules,
           hint: strings.tabs.rulesHint,
-          fields: this.#buildRuleFields()
+          fields: this.#buildRuleFields(),
+          // The item types table (`types` below) follows the default limit.
+          hasTypeTable: true
         },
         {
           id: TAB_PERMISSIONS,
           active: this.#activeTab === TAB_PERMISSIONS,
           title: strings.tabs.permissions,
           hint: strings.tabs.permissionsHint,
-          fields: this.#buildPermissionFields()
+          fields: [...this.#buildPermissionFields(), ...this.#buildGemEventsFields()]
         },
         {
           id: TAB_CHECKS,
@@ -400,10 +451,8 @@ export class SocketsConfigApp extends BaseApplication {
         hint: strings.tabs.displayHint,
         fields: this.#buildDisplayFields()
       },
+      // The item types table of the Socket rules tab.
       types: {
-        active: this.#activeTab === TAB_TYPES,
-        title: strings.tabs.types,
-        hint: strings.tabs.typesHint,
         selectLabel: Constants.localize(
           "SCSockets.Settings.SocketableItemTypes.SelectLabel",
           "Item types that can receive sockets"
@@ -412,6 +461,18 @@ export class SocketsConfigApp extends BaseApplication {
           "SCSockets.Settings.SocketableItemTypes.SelectHint",
           "Choose one or more item types."
         ),
+        limitHint: Constants.localize(
+          "SCSockets.Settings.SocketableItemTypes.LimitHint",
+          "Max sockets: leave it empty to inherit. A subtype inherits from its item type, and an item type from the default limit above. Use -1 for unlimited. A GM can also set a limit on a single item from its Sockets tab."
+        ),
+        strings: {
+          typeColumn: Constants.localize("SCSockets.Settings.SocketableItemTypes.ColumnType", "Item type"),
+          maxColumn: Constants.localize("SCSockets.Settings.SocketableItemTypes.ColumnMax", "Max sockets"),
+          invalid: Constants.localize(
+            "SCSockets.Settings.SocketableItemTypes.Invalid",
+            "Enter a whole number of -1 or more, or leave it empty to inherit."
+          )
+        },
         options: this.#buildItemTypeOptions()
       },
       subtypes: {
@@ -491,11 +552,6 @@ export class SocketsConfigApp extends BaseApplication {
           "SCSockets.Settings.ConfigMenu.Tabs.DisplayHint",
           "Adjust how gem damage and the socket tab are presented in the UI."
         ),
-        types: Constants.localize("SCSockets.Settings.ConfigMenu.Tabs.Types", "Item types"),
-        typesHint: Constants.localize(
-          "SCSockets.Settings.ConfigMenu.Tabs.TypesHint",
-          "Choose which item types can receive sockets."
-        ),
         subtypes: Constants.localize("SCSockets.Settings.ConfigMenu.Tabs.Subtypes", "Gem subtypes"),
         subtypesHint: Constants.localize(
           "SCSockets.Settings.ConfigMenu.Tabs.SubtypesHint",
@@ -556,24 +612,175 @@ export class SocketsConfigApp extends BaseApplication {
     ];
   }
 
+  // ---------------------------------------------------------------------------
+  // Gem events (#67): who besides the GM sees a gem's Events pane
+  // ---------------------------------------------------------------------------
+
+  /** The setting key, once the gem events setting is registered. */
+  static #gemEventsVisibilityKey() {
+    const key = ModuleSettings.SETTING_GEM_EVENTS_PLAYER_VISIBILITY;
+    return key && game.settings?.settings?.has?.(`${Constants.MODULE_ID}.${key}`) ? key : null;
+  }
+
+  #buildGemEventsFields() {
+    const key = SocketsConfigApp.#gemEventsVisibilityKey();
+    if (!key) return [];
+    const hidden = ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN ?? "hidden";
+    const readonly = ModuleSettings.GEM_EVENTS_PLAYER_READONLY ?? "readonly";
+    const stored = ModuleSettings.getGemEventsPlayerVisibility?.() ?? hidden;
+    const option = (value, labelKey, label, hintKey, hint) => ({
+      value,
+      label: Constants.localize(`SCSockets.GemEvents.Setting.${labelKey}`, label),
+      description: Constants.localize(`SCSockets.GemEvents.Setting.${hintKey}`, hint),
+      selected: stored === value
+    });
+    return [{
+      sectionTitle: Constants.localize("SCSockets.GemEvents.Setting.Section", "Gem events"),
+      key,
+      name: Constants.localize("SCSockets.GemEvents.Setting.Name", "Gem events for players"),
+      hint: Constants.localize(
+        "SCSockets.GemEvents.Setting.Hint",
+        "Whether players see the Events pane in a gem's +Details. Only the GM edits gem events."
+      ),
+      isSelect: true,
+      isDynamicDescription: true,
+      defaultValue: hidden,
+      choices: [
+        option(hidden, "Hidden", "Hidden from players", "HiddenHint", "Players don't see the Events pane. Default."),
+        option(readonly, "ReadOnly", "Read-only for players", "ReadOnlyHint",
+          "Players see the events and the choice they made, without editing.")
+      ]
+    }, ...this.#buildGemEventScriptFields()];
+  }
+
+  /** The script mode's setting key, once it is registered. */
+  static #gemEventScriptModeKey() {
+    const key = ModuleSettings.SETTING_GEM_EVENT_SCRIPT_MODE;
+    return key && game.settings?.settings?.has?.(`${Constants.MODULE_ID}.${key}`) ? key : null;
+  }
+
+  /**
+   * Which macros of their own run in gem automations: only approved ones
+   * (default), all, or none. Only a GM sees it: the logic trusts the mode only
+   * when a GM wrote it last, and the settings menu is open to anyone with
+   * SETTINGS_MODIFY.
+   */
+  #buildGemEventScriptFields() {
+    const key = SocketsConfigApp.#gemEventScriptModeKey();
+    if (!key || game.user?.isGM !== true) return [];
+    const modes = ModuleSettings.GEM_EVENT_SCRIPT_MODES ?? ["approved", "all", "off"];
+    const fallback = ModuleSettings.DEFAULT_GEM_EVENT_SCRIPT_MODE ?? "approved";
+    const stored = ModuleSettings.getGemEventScriptMode?.() ?? fallback;
+    const texts = {
+      approved: ["Only macros a GM saved or approved", "A macro a GM wrote, saved or approved runs; any other text waits for a GM. Default."],
+      all: ["Always approve: every macro runs", "Any macro written in a gem automation runs, with no approval."],
+      off: ["None", "No macro of its own runs. Macros named by UUID, made by a GM, still run."]
+    };
+    return [{
+      key,
+      name: Constants.localize("SCSockets.GemEvents.Setting.ScriptName", "Macros of their own in gem automations"),
+      hint: Constants.localize("SCSockets.GemEvents.Setting.ScriptHint",
+        "A Run macro consequence can keep JavaScript of its own. It runs with full access to the game, so by default only a text a GM saved or approved runs."),
+      isSelect: true,
+      isDynamicDescription: true,
+      defaultValue: fallback,
+      choices: modes.map((value) => ({
+        value,
+        label: Constants.localize(`SCSockets.GemEvents.Setting.Script.${value}`, texts[value]?.[0] ?? value),
+        description: Constants.localize(`SCSockets.GemEvents.Setting.Script.${value}Hint`, texts[value]?.[1] ?? ""),
+        selected: stored === value
+      }))
+    }];
+  }
+
+  /** The script mode in the form, or null when the field is not there (not registered, or not a GM). */
+  #collectGemEventScriptMode(root = this.#root) {
+    const key = SocketsConfigApp.#gemEventScriptModeKey();
+    const select = key ? root?.querySelector?.(`[name="${key}"]`) : null;
+    if (!select) return null;
+    const modes = ModuleSettings.GEM_EVENT_SCRIPT_MODES ?? ["approved", "all", "off"];
+    const value = String(select.value ?? "");
+    return modes.includes(value) ? value : (ModuleSettings.DEFAULT_GEM_EVENT_SCRIPT_MODE ?? "approved");
+  }
+
+  /** The mode the logic runs with: the validated one (written last by a GM), not the raw setting. */
+  static #trustedScriptMode(key) {
+    return ModuleSettings.getGemEventScriptMode?.() ?? game.settings.get(Constants.MODULE_ID, key);
+  }
+
+  /** The value in the form, or null when the setting is not registered. */
+  #collectGemEventsVisibility(root = this.#root) {
+    const key = SocketsConfigApp.#gemEventsVisibilityKey();
+    if (!key) return null;
+    const hidden = ModuleSettings.GEM_EVENTS_PLAYER_HIDDEN ?? "hidden";
+    const readonly = ModuleSettings.GEM_EVENTS_PLAYER_READONLY ?? "readonly";
+    const value = String(root?.querySelector?.(`[name="${key}"]`)?.value ?? "");
+    return value === readonly ? readonly : hidden;
+  }
+
+  /**
+   * Writes the setting and reads it back: a world setting the user may not
+   * change is not stored, and the window must then not report "Saved" (the
+   * error stops the save before the baselines move).
+   */
+  async #saveGemEventsVisibility(value, scriptMode, scriptModeSelect) {
+    const key = SocketsConfigApp.#gemEventsVisibilityKey();
+    if (!key || value === null) return;
+    await game.settings.set(Constants.MODULE_ID, key, value);
+    if (game.settings.get(Constants.MODULE_ID, key) !== value) {
+      const message = Constants.localize(
+        "SCSockets.GemEvents.Setting.NotSaved",
+        "“Gem events for players” was not saved. Only a GM can change it."
+      );
+      ui.notifications?.error?.(message);
+      throw new Error(message);
+    }
+    await this.#saveGemEventScriptMode(scriptMode, scriptModeSelect);
+  }
+
+  #scriptModeSaves = saveQueue();
+
+  /**
+   * Saves run one after another: a second Save sent while the first is still
+   * writing compares against what the first left, so the window never shows a
+   * mode the world does not have.
+   */
+  #saveGemEventScriptMode(value, select) {
+    return this.#scriptModeSaves(() => this.#writeGemEventScriptMode(value, select));
+  }
+
+  /**
+   * Writes the script mode when this window changed it, and reads it back.
+   * A select left as it was shown writes nothing, so saving other settings
+   * never brings back a mode another GM changed meanwhile.
+   */
+  async #writeGemEventScriptMode(value, select) {
+    const key = SocketsConfigApp.#gemEventScriptModeKey();
+    if (!key || value === null) return;
+    await saveSelectSetting({
+      // The select read with the value (the window may have closed since).
+      select,
+      value,
+      trusted: () => SocketsConfigApp.#trustedScriptMode(key),
+      // The setter makes this GM the last writer even when the raw value is the same (a value a
+      // non-GM wrote reads as "off" until a GM writes it again).
+      write: (mode) => (typeof ModuleSettings.setGemEventScriptMode === "function"
+        ? ModuleSettings.setGemEventScriptMode(mode)
+        : game.settings.set(Constants.MODULE_ID, key, mode)),
+      notSaved: () => {
+        const message = Constants.localize("SCSockets.GemEvents.Setting.ScriptNotSaved",
+          "“Macros of their own in gem automations” was not saved. Only a GM can change it.");
+        ui.notifications?.error?.(message);
+        return new Error(message);
+      }
+    });
+  }
+
   #buildRuleFields() {
     return [
       {
-        key: ModuleSettings.SETTING_MAX_SOCKETS,
-        name: Constants.localize(
-          "SCSockets.Settings.MaxSockets.Name",
-          "Maximum Number of Sockets per Item"
-        ),
-        hint: Constants.localize(
-          "SCSockets.Settings.MaxSockets.Hint",
-          "Maximum number of sockets an item can have. Use -1 for unlimited."
-        ),
-        isNumber: true,
-        defaultValue: "6",
-        value: Number(game.settings.get(Constants.MODULE_ID, ModuleSettings.SETTING_MAX_SOCKETS) ?? 6)
-      },
-      {
         key: ModuleSettings.SETTING_DELETE_ON_REMOVE,
+        sectionTitle: Constants.localize("SCSockets.Settings.ConfigMenu.Sections.Gems", "Gems"),
         name: Constants.localize("SCSockets.Settings.DeleteOnRemoval.Name", "Delete Gem on Removal"),
         hint: Constants.localize(
           "SCSockets.Settings.DeleteOnRemoval.Hint",
@@ -596,6 +803,18 @@ export class SocketsConfigApp extends BaseApplication {
         isCheckbox: true,
         defaultChecked: "true",
         checked: ModuleSettings.shouldConcealUnidentifiedGems()
+      },
+      {
+        key: ModuleSettings.SETTING_MAX_SOCKETS,
+        sectionTitle: Constants.localize("SCSockets.Settings.ConfigMenu.Sections.Limits", "Item types and limits"),
+        name: Constants.localize("SCSockets.Settings.MaxSockets.Name", "Default limit"),
+        hint: Constants.localize(
+          "SCSockets.Settings.MaxSockets.Hint",
+          "How many sockets an item can have when its subtype, its item type and the item itself have no limit of their own. Use -1 for unlimited."
+        ),
+        isNumber: true,
+        defaultValue: "6",
+        value: Number(game.settings.get(Constants.MODULE_ID, ModuleSettings.SETTING_MAX_SOCKETS) ?? 6)
       }
     ];
   }
@@ -755,6 +974,45 @@ export class SocketsConfigApp extends BaseApplication {
     ];
   }
 
+  #themeOptions() {
+    return Array.from(this.#root?.querySelector?.(`select[name="${ModuleSettings.SETTING_UI_THEME}"]`)?.options ?? []);
+  }
+
+  /**
+   * Whether the selected theme is another than the one the window showed as
+   * saved (`defaultSelected`), or than the one a Save on its way read: that
+   * Save may write another theme, or fail (as for the limits).
+   */
+  #themeChanged() {
+    const options = this.#themeOptions();
+    if (options.some((option) => option.selected !== option.defaultSelected)) return true;
+    const selected = options.find((option) => option.selected);
+    return Boolean(this.#pendingTheme && selected && selected.value !== this.#pendingTheme.value);
+  }
+
+  /** The theme picker (one select with option groups; the template draws it, the CSS previews the selected option). */
+  static #buildThemePicker(uiTheme) {
+    const labels = new Map(ModuleSettings.getUiThemeChoices().map((choice) => [choice.value, choice.label]));
+    const groupLabels = { foundry: "Foundry", dark: "Dark", light: "Light", contrast: "High contrast" };
+    return {
+      key: ModuleSettings.SETTING_UI_THEME,
+      name: ModuleSettings.SETTING_UI_THEME,
+      isThemePicker: true,
+      value: uiTheme,
+      defaultValue: ModuleSettings.UI_THEME_DEFAULT,
+      label: Constants.localize("SCSockets.Settings.UiTheme.Name", "Window theme"),
+      hint: Constants.localize(
+        "SCSockets.Settings.UiTheme.Hint",
+        "The look of this module's windows, for everyone in the world. The choice is previewed here; Save applies it."
+      ),
+      groups: ModuleSettings.UI_THEME_GROUPS.map((group) => ({
+        id: group.id,
+        label: Constants.localize(`SCSockets.Settings.UiTheme.Groups.${group.id}`, groupLabels[group.id] ?? group.id),
+        options: group.themes.map((value) => ({ value, label: labels.get(value) ?? value, checked: value === uiTheme }))
+      }))
+    };
+  }
+
   #buildDisplayFields() {
     const gemRollLayoutMode = ModuleSettings.getGemRollLayoutMode();
     const gemRollLayoutChoices = ModuleSettings.getGemRollLayoutChoices().map((choice) => ({
@@ -771,7 +1029,10 @@ export class SocketsConfigApp extends BaseApplication {
     const gemFormulaLayoutChoice = gemFormulaLayoutChoices.find((choice) => choice.selected)
       ?? gemFormulaLayoutChoices[0];
 
+    const uiTheme = ModuleSettings.getUiTheme();
     return [
+      // The world's theme is the GM's choice only (a user with delegated settings permission does not get it).
+      ...(game.user?.isGM ? [SocketsConfigApp.#buildThemePicker(uiTheme)] : []),
       {
         key: ModuleSettings.SETTING_ENABLE_SOCKET_TAB_FOR_ALL_ITEMS,
         name: Constants.localize(
@@ -908,11 +1169,268 @@ export class SocketsConfigApp extends BaseApplication {
   #buildItemTypeOptions() {
     const selected = ModuleSettings.getSocketableItemTypes();
     const selectedSet = new Set(selected.map((value) => String(value ?? "").toLowerCase()));
-    return ModuleSettings.getAvailableSocketableItemTypes().map((entry) => ({
-      value: entry.value,
-      label: entry.label,
-      selected: selectedSet.has(String(entry.value ?? "").toLowerCase())
-    }));
+    const typeLimits = ModuleSettings.getItemTypeMaxSockets();
+    const subtypeLimits = ModuleSettings.getItemSubtypeMaxSockets();
+    const globalMax = ModuleSettings.getMaxSockets();
+
+    return ModuleSettings.getAvailableSocketableItemTypes().map((entry) => {
+      const type = String(entry.value ?? "").toLowerCase();
+      const typeLimit = typeLimits[type] ?? null;
+      const typeInherited = this.#describeInherited(globalMax, SocketLimitService.SOURCE_GLOBAL);
+      const subtypeInherited = typeLimit === null
+        ? typeInherited
+        : this.#describeInherited(typeLimit, SocketLimitService.SOURCE_TYPE);
+
+      const subtypes = ModuleSettings.getAvailableItemSubtypes(type).map((subtype) => {
+        const limit = subtypeLimits[type]?.[subtype.value] ?? null;
+        return {
+          value: subtype.value,
+          label: subtype.label,
+          maxValue: limit === null ? "" : String(limit),
+          maxAriaLabel: this.#formatMaxAriaLabel(`${entry.label} · ${subtype.label}`),
+          limitSource: socketLimitFieldSource(limit, typeLimit === null ? "default" : "type"),
+          ...subtypeInherited
+        };
+      });
+      const subtypeOverrideCount = subtypes.filter((subtype) => subtype.maxValue !== "").length;
+
+      return {
+        value: entry.value,
+        label: entry.label,
+        selected: selectedSet.has(type),
+        maxValue: typeLimit === null ? "" : String(typeLimit),
+        maxAriaLabel: this.#formatMaxAriaLabel(entry.label),
+        limitSource: socketLimitFieldSource(typeLimit),
+        ...typeInherited,
+        subtypes,
+        subtypeOverrideCount,
+        subtypesLabel: Constants.formatCount("SCSockets.Settings.SocketableItemTypes.SubtypeCount", {
+          count: subtypes.length
+        }),
+        ownLabel: SocketsConfigApp.#formatOwnCount(subtypeOverrideCount),
+        // Open the subtypes that already carry a limit, so it is never hidden.
+        expanded: subtypeOverrideCount > 0,
+        subtypesToggleLabel: Constants.localize(
+          "SCSockets.Settings.SocketableItemTypes.ToggleSubtypes",
+          "Subtype limits"
+        )
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Item type socket limits
+  // ---------------------------------------------------------------------------
+
+  toggleTypeSubtypes(target) {
+    const group = target?.closest?.("[data-type-group]");
+    const list = group?.querySelector?.("[data-subtype-limits]");
+    if (!list) return;
+    list.hidden = !list.hidden;
+    target.setAttribute("aria-expanded", list.hidden ? "false" : "true");
+  }
+
+  /** Placeholder text and tooltip for a limit field that inherits `max` from `source`. */
+  #describeInherited(max, source) {
+    const value = SocketLimitService.formatLimit(max);
+    const template = Constants.localize(
+      "SCSockets.Settings.SocketableItemTypes.InheritedTooltip",
+      "Empty inherits {value} from {source}."
+    );
+    return {
+      inheritedLabel: value,
+      inheritedTooltip: template
+        .replace("{value}", value)
+        .replace("{source}", SocketLimitService.getSourceLabel(source))
+    };
+  }
+
+  #formatMaxAriaLabel(label) {
+    const template = Constants.localize(
+      "SCSockets.Settings.SocketableItemTypes.MaxAriaLabel",
+      "Max sockets for {label}"
+    );
+    return template.replace("{label}", label);
+  }
+
+  /**
+   * Keeps the limit fields in step with the unsaved form: each empty field
+   * shows the value it would inherit (from the type field or from the default
+   * limit), each row names where its value comes from, the fields of an
+   * unchecked type are disabled without losing their value, and invalid
+   * entries are flagged.
+   */
+  #refreshTypeLimits(root = this.#root) {
+    const container = root?.querySelector?.("[data-type-limits]");
+    if (!container) return;
+
+    const globalLimit = SocketsConfigApp.#parseMaxSockets(
+      root.querySelector(`[name="${ModuleSettings.SETTING_MAX_SOCKETS}"]`)?.value
+    );
+    const globalMax = globalLimit < 0 ? Infinity : globalLimit;
+    const typeInherited = this.#describeInherited(globalMax, SocketLimitService.SOURCE_GLOBAL);
+    const invalidMessage = container.dataset.invalidMessage ?? "";
+
+    for (const group of container.querySelectorAll("[data-type-group]")) {
+      const enabled = group.querySelector("input[data-type-value]")?.checked === true;
+      group.classList.toggle("is-disabled", !enabled);
+
+      const typeInput = group.querySelector('input[data-limit-level="type"]');
+      const typeLimit = SocketLimitService.normalizeLimit(typeInput?.value);
+      const subtypeInherited = typeLimit === null
+        ? typeInherited
+        : this.#describeInherited(typeLimit, SocketLimitService.SOURCE_TYPE);
+      const subtypeInheritedSource = typeLimit === null ? "default" : "type";
+
+      for (const input of group.querySelectorAll("input[data-limit-level]")) {
+        const isType = input.dataset.limitLevel === "type";
+        const inherited = isType ? typeInherited : subtypeInherited;
+        input.disabled = !enabled;
+        input.placeholder = inherited.inheritedLabel;
+        input.dataset.tooltip = inherited.inheritedTooltip;
+        const row = input.closest("[data-limit-source]");
+        if (row) {
+          row.dataset.limitSource = socketLimitFieldSource(input.value, isType ? "default" : subtypeInheritedSource);
+        }
+
+        const raw = String(input.value ?? "").trim();
+        // A number field reports "" for text it cannot parse: badInput catches that.
+        const invalid = input.validity?.badInput === true
+          || (raw !== "" && SocketLimitService.normalizeLimit(raw) === null);
+        input.setCustomValidity(invalid ? invalidMessage : "");
+        input.setAttribute("aria-invalid", invalid ? "true" : "false");
+      }
+
+      const count = group.querySelector("[data-own-count]");
+      const overrides = Array.from(group.querySelectorAll('input[data-limit-level="subtype"]'))
+        .filter((input) => SocketLimitService.normalizeLimit(input.value) !== null).length;
+      if (count) {
+        count.textContent = SocketsConfigApp.#formatOwnCount(overrides);
+        count.hidden = overrides === 0;
+      }
+    }
+  }
+
+  /** "2 own": how many subtypes of a type set a limit of their own. */
+  static #formatOwnCount(count) {
+    return Constants.formatCount("SCSockets.Settings.SocketableItemTypes.OwnCount", { count });
+  }
+
+  /**
+   * Applies the limit fields this window changed over the limits stored now
+   * (or over those of a Save of this window still on its way).
+   * A field still holding the value it was rendered with is skipped, so a
+   * limit another GM saved meanwhile survives a save of unrelated settings,
+   * and types or subtypes this system no longer lists keep their limit.
+   */
+  #collectTypeLimits() {
+    // A Save still on its way: its limits are the base (see #pendingLimits).
+    const pending = this.#pendingLimits;
+    const typeLimits = { ...(pending?.typeLimits ?? ModuleSettings.getItemTypeMaxSockets()) };
+    const subtypeLimits = foundry.utils.deepClone(pending?.subtypeLimits ?? ModuleSettings.getItemSubtypeMaxSockets());
+    SocketsConfigApp.#applyLimitEdits(typeLimits, subtypeLimits, this.#collectLimitEdits());
+    return { typeLimits, subtypeLimits };
+  }
+
+  /**
+   * The limits this window changed: `[{ level, type, subtype?, limit }]`,
+   * `limit` null to inherit again. A field is an edit when its text differs
+   * from the one it was saved with or from the one a Save on its way read:
+   * that Save may still fail, and its edit is then this one's to write (an
+   * edit applied again over the stored value changes nothing). An invalid
+   * entry is not an edit (native validation blocks Save on enabled fields;
+   * this covers a disabled, unchecked type).
+   */
+  #collectLimitEdits() {
+    const pending = this.#pendingLimits;
+    const container = this.#root?.querySelector?.("[data-type-limits]");
+    const edits = [];
+    for (const input of container?.querySelectorAll?.("input[data-limit-level]") ?? []) {
+      const type = String(input.dataset.limitType ?? "").toLowerCase();
+      if (!type) continue;
+      const raw = String(input.value ?? "").trim();
+      const limit = SocketLimitService.normalizeLimit(raw);
+      const saved = String(input.dataset.savedValue ?? "").trim();
+      const read = pending?.texts.has(input) ? pending.texts.get(input) : saved;
+      if (input.validity?.badInput !== true && raw === saved && raw === read) continue;
+      if (limit === null && (raw !== "" || input.validity?.badInput === true)) continue;
+      if (input.dataset.limitLevel === "type") {
+        edits.push({ level: "type", type, limit });
+        continue;
+      }
+      const subtype = String(input.dataset.limitSubtype ?? "");
+      if (subtype) edits.push({ level: "subtype", type, subtype, limit });
+    }
+    return edits;
+  }
+
+  /** Applies `edits` to the two limit maps, in place. */
+  static #applyLimitEdits(typeLimits, subtypeLimits, edits) {
+    for (const { level, type, subtype, limit } of edits) {
+      if (level === "type") {
+        if (limit === null) delete typeLimits[type];
+        else typeLimits[type] = limit;
+        continue;
+      }
+      subtypeLimits[type] ??= {};
+      if (limit === null) delete subtypeLimits[type][subtype];
+      else subtypeLimits[type][subtype] = limit;
+      if (!Object.keys(subtypeLimits[type]).length) delete subtypeLimits[type];
+    }
+  }
+
+  /** Each limit field with the text Save reads from it. */
+  #readLimitFields() {
+    return Array.from(this.#root?.querySelectorAll?.("[data-type-limits] input[data-limit-level]") ?? [])
+      .map((input) => [input, String(input.value ?? "").trim()]);
+  }
+
+  /**
+   * After a save, compare later edits with the values just stored: the text
+   * each field held when Save read it, not what it holds now (a number typed
+   * while Save awaited is a newer edit, still unsaved).
+   */
+  static #markTypeLimitsSaved(fields) {
+    for (const [input, raw] of fields) {
+      // An invalid entry was not stored: keep comparing it with the old value.
+      if (raw === "" || SocketLimitService.normalizeLimit(raw) !== null) input.dataset.savedValue = raw;
+    }
+  }
+
+  /** Order-independent snapshot of the limits, for dirty tracking. */
+  #snapshotTypeLimits() {
+    const { typeLimits, subtypeLimits } = this.#collectTypeLimits();
+    const sorted = (map) => Object.keys(map).sort().map((key) => [key, map[key]]);
+    return {
+      types: sorted(typeLimits),
+      subtypes: Object.keys(subtypeLimits).sort().map((type) => [type, sorted(subtypeLimits[type])])
+    };
+  }
+
+  /**
+   * A field that fails validation may sit on a hidden tab, where the browser
+   * cannot show its message. Open that tab (and the subtype list) first.
+   */
+  #revealInvalidField(event) {
+    const field = event?.target;
+    if (!(field instanceof HTMLElement)) return;
+    // One submit fires `invalid` for every failing field; the browser reports
+    // the first one, so only that one may switch tabs.
+    if (this.#revealingInvalid) return;
+    this.#revealingInvalid = true;
+    // A task, not a microtask: microtasks run between the `invalid` listeners.
+    setTimeout(() => {
+      this.#revealingInvalid = false;
+    }, 0);
+    const panel = field.closest("[data-tab-panel]");
+    if (panel?.hidden) this.selectTab(panel.dataset.tabPanel);
+    const list = field.closest("[data-subtype-limits]");
+    if (list?.hidden) {
+      list.hidden = false;
+      list.closest("[data-type-group]")
+        ?.querySelector?.('[data-action="toggleTypeSubtypes"]')
+        ?.setAttribute("aria-expanded", "true");
+    }
   }
 
   /**
@@ -1081,6 +1599,16 @@ export class SocketsConfigApp extends BaseApplication {
       .filter((value) => value.length);
   }
 
+  /**
+   * Reads the global limit field the way Save stores it: an empty or unreadable
+   * field saves the setting's default. The Item types preview reads it through
+   * here too, so the inherited value it shows is the one Save will write.
+   */
+  static #parseMaxSockets(value) {
+    const parsed = Number.parseInt(String(value ?? ""), 10);
+    return Number.isInteger(parsed) ? parsed : ModuleSettings.DEFAULT_MAX_SOCKETS;
+  }
+
   #collectBehaviorValues(root = this.#root) {
     const form = root instanceof HTMLFormElement ? root : this.form;
     const field = (name) => form?.elements?.namedItem?.(name) ?? root?.querySelector?.(`[name="${name}"]`);
@@ -1096,8 +1624,7 @@ export class SocketsConfigApp extends BaseApplication {
       })
     );
 
-    const parsedMaxSockets = Number.parseInt(String(field(ModuleSettings.SETTING_MAX_SOCKETS)?.value ?? ""), 10);
-    const maxSockets = Number.isInteger(parsedMaxSockets) ? parsedMaxSockets : 6;
+    const maxSockets = SocketsConfigApp.#parseMaxSockets(field(ModuleSettings.SETTING_MAX_SOCKETS)?.value);
 
     const checkboxValue = (name, fallback) => {
       const input = field(name);
@@ -1154,9 +1681,14 @@ export class SocketsConfigApp extends BaseApplication {
       ModuleSettings.INSERTION_FAILURE_KEEP
     );
 
+    // The theme select: the world's theme while the window has none.
+    const uiThemeField = field(ModuleSettings.SETTING_UI_THEME);
+    const uiTheme = uiThemeField ? ModuleSettings.normalizeUiTheme(uiThemeField.value) : ModuleSettings.getUiTheme();
+
     return {
       permissions,
       maxSockets,
+      uiTheme,
       deleteOnRemoval: checkboxValue(ModuleSettings.SETTING_DELETE_ON_REMOVE, false),
       concealUnidentified: checkboxValue(ModuleSettings.SETTING_CONCEAL_UNIDENTIFIED, true),
       removalCheck,
@@ -1178,23 +1710,67 @@ export class SocketsConfigApp extends BaseApplication {
   // Save
   // ---------------------------------------------------------------------------
 
-  async #saveAll() {
+  /**
+   * Everything a Save writes, read at once from the form, and the snapshot
+   * of each tab that becomes the new baseline: a field edited later stays
+   * marked as unsaved, and the next Save writes it.
+   */
+  #readSave() {
+    const scriptModeKey = SocketsConfigApp.#gemEventScriptModeKey();
+    return {
+      root: this.#root,
+      written: Object.fromEntries(TAB_IDS.map((tabId) => [tabId, this.#snapshotTab(tabId)])),
+      custom: this.#collectCustomSubtypeEntries(),
+      selectedSubtypes: this.#collectSelectedSubtypes(),
+      selectedTypes: this.#collectSelectedTypes(),
+      ...this.#collectTypeLimits(),
+      limitEdits: this.#collectLimitEdits(),
+      themeOptions: this.#themeOptions(),
+      themeChanged: this.#themeChanged(),
+      limitFields: this.#readLimitFields(),
+      behavior: this.#collectBehaviorValues(),
+      maxSocketsText: this.#maxSocketsField()?.value ?? "",
+      gemEventsVisibility: this.#collectGemEventsVisibility(),
+      gemEventScriptMode: this.#collectGemEventScriptMode(),
+      scriptModeSelect: scriptModeKey ? this.#root?.querySelector?.(`[name="${scriptModeKey}"]`) ?? null : null
+    };
+  }
+
+  /**
+   * Writes what `#readSave` read. The form is touched afterwards only while
+   * this window still shows the form that was read (not closed, not rendered again).
+   */
+  async #writeSave({
+    root, written, custom, selectedSubtypes, selectedTypes, limitEdits, limitFields, themeOptions, themeChanged,
+    behavior, maxSocketsText, gemEventsVisibility, gemEventScriptMode, scriptModeSelect
+  }) {
+    const shown = () => Boolean(root) && this.#root === root;
+
     // Custom subtypes must land first: the selection below may reference keys
     // that only exist once GemLootTypeExtension re-registers them in CONFIG.
-    const custom = this.#collectCustomSubtypeEntries();
     await ModuleSettings.setCustomLootSubtypes(custom);
     GemLootTypeExtension.ensure();
 
-    const selection = await ModuleSettings.setGemLootSubtypes(this.#collectSelectedSubtypes());
+    const selection = await ModuleSettings.setGemLootSubtypes(selectedSubtypes);
     this.#savedSelection = new Set(selection.map((value) => String(value ?? "").toLowerCase()));
 
-    await ModuleSettings.setSocketableItemTypes(this.#collectSelectedTypes());
+    await ModuleSettings.setSocketableItemTypes(selectedTypes);
+    // Only this window's edits, over the limits stored when each map is written:
+    // a limit another GM saved meanwhile (on another type or subtype) stays.
+    const typeLimits = { ...ModuleSettings.getItemTypeMaxSockets() };
+    SocketsConfigApp.#applyLimitEdits(typeLimits, {}, limitEdits.filter((edit) => edit.level === "type"));
+    await ModuleSettings.setItemTypeMaxSockets(typeLimits);
+    const subtypeLimits = foundry.utils.deepClone(ModuleSettings.getItemSubtypeMaxSockets());
+    SocketsConfigApp.#applyLimitEdits({}, subtypeLimits, limitEdits.filter((edit) => edit.level === "subtype"));
+    await ModuleSettings.setItemSubtypeMaxSockets(subtypeLimits);
+    if (shown()) SocketsConfigApp.#markTypeLimitsSaved(limitFields);
 
-    const behavior = this.#collectBehaviorValues();
     for (const [key, role] of Object.entries(behavior.permissions)) {
       await game.settings.set(Constants.MODULE_ID, key, role);
     }
+    await this.#saveGemEventsVisibility(gemEventsVisibility, gemEventScriptMode, scriptModeSelect);
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_MAX_SOCKETS, behavior.maxSockets);
+    if (shown()) this.#showSavedMaxSockets(behavior.maxSockets, maxSocketsText);
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_DELETE_ON_REMOVE, behavior.deleteOnRemoval);
     await game.settings.set(
       Constants.MODULE_ID,
@@ -1216,6 +1792,19 @@ export class SocketsConfigApp extends BaseApplication {
       behavior.gemBadgesFavorites
     );
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_SOCKET_TAB_LAYOUT, behavior.socketTabLayout);
+    // The theme only when this window changed it (saving other settings never
+    // brings back a theme another GM chose meanwhile), and only by a GM.
+    // Read back: a hook may cancel the write without an error.
+    let themeNotSaved = false;
+    if (themeChanged && game.user?.isGM) {
+      await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_UI_THEME, behavior.uiTheme);
+      themeNotSaved = ModuleSettings.getUiTheme() !== behavior.uiTheme;
+      if (themeNotSaved) {
+        ui.notifications?.warn?.(Constants.localize("SCSockets.Settings.UiTheme.NotSaved", "The window theme was not saved."));
+      } else if (shown()) {
+        for (const option of themeOptions) option.defaultSelected = option.value === behavior.uiTheme;
+      }
+    }
     await game.settings.set(
       Constants.MODULE_ID,
       ModuleSettings.SETTING_ENABLE_SOCKET_TAB_FOR_ALL_ITEMS,
@@ -1228,13 +1817,38 @@ export class SocketsConfigApp extends BaseApplication {
     );
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_DEBUG_TRACE, behavior.debugTrace);
 
-    this.#captureBaselines();
-    this.#saved = true;
-    this.#refreshDirtyUI();
+    if (shown()) {
+      // A theme that was not stored keeps Display marked as unsaved.
+      this.#baselines = themeNotSaved ? { ...written, [TAB_DISPLAY]: null } : written;
+      this.#saved = true;
+      this.#refreshDirtyUI();
+    }
 
-    ui.notifications.info(
-      Constants.localize("SCSockets.Settings.ConfigMenu.SavedNotification", "Simple Sockets settings saved.")
-    );
+    // Not "saved" when the theme was not: its warning stands alone.
+    if (!themeNotSaved) {
+      ui.notifications.info(
+        Constants.localize("SCSockets.Settings.ConfigMenu.SavedNotification", "Simple Sockets settings saved.")
+      );
+    }
+  }
+
+  /**
+   * The window stays open after Save, so a field that Save read blank or
+   * unreadable would keep showing that while the setting now holds the
+   * default. Fill in the stored value only then, and only while the field
+   * still holds the text Save read: Save awaits, and anything typed or
+   * cleared in the meantime is a newer edit to keep.
+   */
+  #showSavedMaxSockets(value, readText) {
+    const input = this.#maxSocketsField();
+    if (!input || Number.isInteger(Number.parseInt(String(readText ?? ""), 10))) return;
+    if (String(input.value ?? "") !== String(readText ?? "")) return;
+    input.value = String(value);
+    this.#refreshTypeLimits();
+  }
+
+  #maxSocketsField() {
+    return this.#root?.querySelector?.(`[name="${ModuleSettings.SETTING_MAX_SOCKETS}"]`) ?? null;
   }
 
   async #saveGemCheck(keys, check) {
@@ -1280,6 +1894,7 @@ export class SocketsConfigApp extends BaseApplication {
       this.#syncSubtypeGrid({ rename: this.#detectKeyRename(target) });
     }
     this.#refreshConditionalRows();
+    this.#refreshTypeLimits();
     this.#refreshDirtyUI();
   }
 
@@ -1308,11 +1923,14 @@ export class SocketsConfigApp extends BaseApplication {
         return JSON.stringify([
           behavior.maxSockets,
           behavior.deleteOnRemoval,
-          behavior.concealUnidentified
+          behavior.concealUnidentified,
+          // The item types table is part of this tab.
+          this.#collectSelectedTypes().sort(),
+          this.#snapshotTypeLimits()
         ]);
       }
       case TAB_PERMISSIONS:
-        return JSON.stringify(this.#collectBehaviorValues().permissions);
+        return JSON.stringify([this.#collectBehaviorValues().permissions, this.#collectGemEventsVisibility(), this.#collectGemEventScriptMode()]);
       case TAB_CHECKS: {
         const behavior = this.#collectBehaviorValues();
         return JSON.stringify([behavior.insertionCheck, behavior.removalCheck]);
@@ -1320,6 +1938,7 @@ export class SocketsConfigApp extends BaseApplication {
       case TAB_DISPLAY: {
         const behavior = this.#collectBehaviorValues();
         return JSON.stringify([
+          behavior.uiTheme,
           behavior.enableSocketTabForAllItems,
           behavior.socketTabLayout,
           behavior.gemRollLayout,
@@ -1332,8 +1951,6 @@ export class SocketsConfigApp extends BaseApplication {
         const behavior = this.#collectBehaviorValues();
         return JSON.stringify([behavior.hideSupportCard, behavior.debugTrace]);
       }
-      case TAB_TYPES:
-        return JSON.stringify(this.#collectSelectedTypes().sort());
       case TAB_SUBTYPES:
         return JSON.stringify({
           selected: this.#collectSelectedSubtypes()
@@ -1418,6 +2035,7 @@ export class SocketsConfigApp extends BaseApplication {
     root.removeEventListener("input", this.#inputListener);
     root.removeEventListener("change", this.#inputListener);
     root.removeEventListener("keydown", this.#keydownListener);
+    root.removeEventListener("invalid", this.#invalidListener, true);
   }
 
   /** Roving arrow-key navigation for the sidebar tabs, per the WAI-ARIA tabs pattern. */

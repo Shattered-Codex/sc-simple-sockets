@@ -150,6 +150,9 @@ export function installFoundryStubs({
   const registeredSettings = new Map(
     Array.from(settingsStore.keys()).map((key) => [key, { key }])
   );
+  // Who wrote each world setting last, as the server stamps `_stats.lastModifiedBy`.
+  const installingUserId = user?.id ?? "test-user";
+  const settingAuthors = new Map(Array.from(settingsStore.keys()).map((key) => [key, installingUserId]));
   const itemCollection = new TestCollection(items.map((item) => [item.id, item]));
 
   setManagedGlobal("foundry", {
@@ -201,8 +204,26 @@ export function installFoundryStubs({
       get(moduleId, key) {
         return settingsStore.get(`${moduleId}.${key}`);
       },
+      storage: new Map([["world", {
+        getSetting(key) {
+          if (!settingAuthors.has(key)) return undefined;
+          return {
+            key,
+            _stats: { lastModifiedBy: settingAuthors.get(key) },
+            // As Foundry: deleting a world setting's document leaves its registered default.
+            async delete() {
+              settingAuthors.delete(key);
+              settingsStore.delete(key);
+            }
+          };
+        }
+      }]]),
       async set(moduleId, key, value) {
-        settingsStore.set(`${moduleId}.${key}`, value);
+        const id = `${moduleId}.${key}`;
+        // As Foundry's server: an update that changes nothing is skipped and keeps the last writer.
+        const unchanged = settingAuthors.has(id) && JSON.stringify(settingsStore.get(id)) === JSON.stringify(value);
+        settingsStore.set(id, value);
+        if (!unchanged) settingAuthors.set(id, globalThis.game?.user?.id ?? null);
         registeredSettings.set(`${moduleId}.${key}`, { key: `${moduleId}.${key}` });
         return value;
       }
@@ -239,6 +260,7 @@ export function installFoundryStubs({
   return {
     itemCollection,
     registeredSettings,
+    settingAuthors,
     settingsStore,
     translationStore
   };

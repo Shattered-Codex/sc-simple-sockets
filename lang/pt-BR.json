@@ -1,5 +1,161 @@
 {
   "SCSockets": {
+    "GemEventRuntime": {
+      "Sentence": {
+        "GrantPlayer": "O jogador escolhe {count} de {total}",
+        "GrantRandom": "Sorteia {count} de {total}",
+        "GrantAll": "Concede todos os {total}",
+        "Regrant": "O jogador pode trocar {count} de {total}",
+        "RegrantRandom": "Sorteia de novo {count} de {total}",
+        "RegrantPermanent": "Não troca (concessão permanente)",
+        "TempGrant": "O jogador escolhe {count} de {total} por {duration}",
+        "TempGrantRandom": "Sorteia {count} de {total} por {duration}",
+        "TempGrantAll": "Concede todos os {total} por {duration}",
+        "Message": "Chat: “{text}”",
+        "EffectNone": "Aplica um efeito (nenhum definido)",
+        "RemoveEffect": "Remove {name} do portador",
+        "RemoveEffectOwn": "Remove os efeitos que esta gema aplicou",
+        "RemoveEffectOf": "Remove {name}, aplicado por esta gema",
+        "Status": "Aplica a condição {name}",
+        "RemoveStatus": "Remove a condição {name}",
+        "Activity": "Usa {name}",
+        "ActivityFree": "Usa {name} sem pagar os custos",
+        "Event": "Dispara o evento {name} do SC Resources",
+        "Macro": "Roda a macro {name}",
+        "MacroScript": "Roda a própria macro",
+        "Damage": "Causa {formula} de dano {type}",
+        "Healing": "Cura {formula} pontos de vida",
+        "TempHp": "Concede {formula} pontos de vida temporários",
+        "ResourceAdd": "Soma {formula} a {resource}",
+        "ResourceSubtract": "Subtrai {formula} de {resource}",
+        "ResourceSet": "Define {resource} como {formula}",
+        "UnknownConsequence": "Consequência desconhecida",
+        "EffectGem": "Aplica {name} pelo item hospedeiro enquanto a gema estiver encaixada",
+        "EffectActor": "Aplica {name} ao portador pela duração do próprio efeito"
+      },
+      "Reader": {
+        "GrantPlayer": "Você escolhe {count} de {total}",
+        "GrantRandom": "{count} de {total} são sorteados para você",
+        "GrantAll": "Você recebe todos os {total}",
+        "Regrant": "Você pode trocar {count} de {total}",
+        "RegrantRandom": "{count} de {total} são sorteados de novo",
+        "TempGrant": "Você escolhe {count} de {total} por {duration}",
+        "TempGrantRandom": "{count} de {total} são sorteados por {duration}",
+        "Message": "Uma mensagem no chat anuncia"
+      },
+      "Duration": {
+        "Rounds": "{rounds} rodadas",
+        "Round": "1 rodada",
+        "untilShortRest": "até o próximo descanso curto",
+        "untilLongRest": "até o próximo descanso longo"
+      },
+      "Result": {
+        "ChosenBy": "Escolhido por {user}: {names}",
+        "YouChose": "Você escolheu {names}",
+        "Drawn": "Sorteado: {names}",
+        "Fixed": "Fixado para sempre: {names}",
+        "LastSwap": "trocou para {names}",
+        "LastGranted": "concedeu {names}"
+      },
+      "Unavailable": {
+        "missing": "Não está mais nesta gema",
+        "notPassive": "Usado por uma atividade",
+        "incompatible": "Indisponível neste item",
+        "temporary": "Ativo como temporário",
+        "granted": "Já concedido"
+      },
+      "Option": {
+        "Placeholder": "Opção {n}"
+      },
+      "Granted": {
+        "Hidden": "Concessão oculta"
+      },
+      "Condition": {
+        "HostEquipped": "Só se o item hospedeiro estiver equipado",
+        "Unknown": "Condição desconhecida"
+      },
+      "Toast": {
+        "Waiting": "Aguardando {user} escolher para {gem}…",
+        "Cancelled": "Inserção cancelada. {gem} continua no inventário de {actor}.",
+        "CancelledReplace": "Inserção cancelada. {gem} continua no soquete.",
+        "Timeout": "{user} não respondeu a tempo. Inserção cancelada; {gem} continua no inventário de {actor}.",
+        "Skipped": "{gem} foi inserida, mas os passos de inserção foram ignorados: precisam da atenção do Mestre.",
+        "Unavailable": "{gem} foi inserida em {item}, mas não há concessões suficientes que valham ali: nada foi concedido.",
+        "GrantNotApplied": "{gem} não foi inserida: uma das concessões não pôde ser criada em {item}.",
+        "Changed": "Os eventos da gema mudaram enquanto a escolha estava aberta. Nada foi inserido; tente de novo.",
+        "AskAgainCancelled": "A escolha não foi alterada.",
+        "AskAgainTimeout": "{user} não respondeu a tempo. A escolha não foi alterada.",
+        "SourceHidden": "{user} não consegue abrir {gem} (vem de um compêndio que não está visível para essa pessoa). Escolha por ela.",
+        "Expired": "{granted} de {gem} acabou.",
+        "SkippedOutOfCombat": "{gem}: {event} não concede nada fora de combate.",
+        "ConsequenceSkipped": "{gem}: uma consequência de {event} foi pulada: {reason}."
+      },
+      "Chat": {
+        "Inserted": "Evento de gema · Inserida",
+        "Extracted": "Evento de gema · Extraída",
+        "ShortRest": "Evento de gema · Descanso curto",
+        "LongRest": "Evento de gema · Descanso longo",
+        "SubEvent": "Evento de gema · {event}"
+      },
+      "Catalog": {
+        "shortRest": "Descanso curto",
+        "shortRestHint": "O portador termina um descanso curto.",
+        "longRest": "Descanso longo",
+        "longRestHint": "O portador termina um descanso longo.",
+        "damageTaken": "Leva dano",
+        "damageTakenHint": "O portador perde pontos de vida. {amount} é o dano sofrido.",
+        "healed": "É curado",
+        "healedHint": "O portador recupera pontos de vida. {amount} é a cura recebida.",
+        "droppedToZero": "Cai a 0 PV",
+        "droppedToZeroHint": "O portador cai a 0 pontos de vida. {amount} são os PV que tinha antes.",
+        "turnStart": "Começa o turno",
+        "turnStartHint": "Em breve.",
+        "turnEnd": "Termina o turno",
+        "turnEndHint": "Em breve.",
+        "inserted": "Inserida",
+        "insertedHint": "A gema entra num encaixe.",
+        "extracted": "Extraída",
+        "extractedHint": "A gema sai do encaixe."
+      },
+      "Limit": {
+        "every": "Toda vez",
+        "oncePerRound": "Uma vez por rodada",
+        "oncePerTurn": "Uma vez por turno"
+      },
+      "Refusal": {
+        "PermissionDenied": "Só o Mestre edita eventos de gema.",
+        "SocketedCopy": "Esta gema está encaixada. Extraia-a para editar os eventos.",
+        "SlotChanged": "O soquete mudou enquanto isso. Abra a gema de novo.",
+        "ChoiceNotAllowed": "Só o Mestre ou o dono do item podem responder antecipadamente uma escolha de evento de gema.",
+        "GrantUnavailable": "Opções desta gema que valem em {item} não bastam. Nada mudou.",
+        "InvalidConsequence": "Esta consequência tem problemas. Corrija antes de salvar.",
+        "ConsequenceMissing": "Essa consequência não está mais nesta gema.",
+        "AutomationMissing": "Essa automação não está mais nesta gema.",
+        "Limit": "Esta gema já tem o máximo permitido ({max}).",
+        "ScriptNotApproved": "O script não pôde ser aprovado.",
+        "NotDecided": "Esta gema não tem escolha para desfazer.",
+        "NotSaved": "A gema não foi salva. Nada mudou."
+      },
+      "Skipped": {
+        "noActor": "o item hospedeiro não está num ator",
+        "needsScResources": "o SC Resources não está ativo",
+        "scResourcesApiMissing": "esta versão do SC Resources não faz isso",
+        "scriptBlocked": "a própria macro não foi aprovada, ou os scripts estão desligados",
+        "macroNotGm": "a macro precisa existir e ter um GM como autor",
+        "macroNotOnHp": "macros não rodam em eventos de pontos de vida",
+        "activityNotFound": "a atividade não está neste ator",
+        "gemGone": "a gema saiu do encaixe",
+        "formula": "a fórmula não pôde ser rolada",
+        "unknown": "não foi possível",
+        "effectGemOnExtracted": "um efeito na gema não pode começar quando a gema é extraída",
+        "effectGemType": "um encantamento não pode ser aplicado pela gema; escolha No personagem",
+        "effectGemLevels": "uma condição com níveis não pode ser aplicada pela gema; escolha No personagem"
+      },
+      "Detail": {
+        "TargetGem": "Enquanto a gema estiver encaixada",
+        "TargetActor": "Pela duração do próprio efeito"
+      }
+    },
     "TabLabel": "Soquetes",
     "ColumnSlot": "Slot",
     "ActionAdd": "Adicionar",
@@ -18,6 +174,7 @@
       "CannotOpenGem": "Não foi possível abrir o item da gema.",
       "SocketGemChanged": "A gema encaixada mudou desde que esta ficha foi aberta. Feche-a e abra a gema novamente.",
       "MaxReached": "Quantidade máxima de soquetes atingida.",
+      "MaxReachedLimit": "Quantidade máxima de soquetes atingida ({max}).",
       "EditPermissionDenied": "Você não tem permissão para modificar os soquetes deste item.",
       "RemoveGemPermissionDenied": "Você não tem permissão para remover a gema que já está neste soquete.",
       "GemRequiresSocket": "Esta gema precisa estar em um soquete para ser utilizada.",
@@ -150,6 +307,505 @@
       "Tags": {
         "Label": "Tags da Gema",
         "Tooltip": "Adicione identificadores estáveis para esta gema. As tags são convertidas para minúsculas; espaços e acentos são normalizados. As condições dos sockets podem verificá-las com gemTags ou hasGemTag(tag). Exemplo: return hasGemTag(\"poison\");"
+      }
+    },
+    "GemEvents": {
+      "Pane": "Eventos",
+      "Pill": {
+        "Configured": "Esta gema tem eventos",
+        "Problems": "Um evento da gema tem um problema"
+      },
+      "Empty": {
+        "Hint": "Nenhuma automação ainda: a gema funciona como hoje."
+      },
+      "Condition": {
+        "Always": "Sempre",
+        "HostEquipped": "Só se o item hospedeiro estiver equipado",
+        "Unknown": "Condição desconhecida “{type}”",
+        "Invalid": "Condição inválida"
+      },
+      "Problems": {
+        "Many": "{count} problemas. Até serem corrigidos, os eventos com problemas são ignorados. A gema em si continua entrando e funcionando.",
+        "One": "1 problema. Até ser corrigido, o evento com o problema é ignorado. A gema em si continua entrando e funcionando."
+      },
+      "Ran": "Executado",
+      "SkippedCondition": "Ignorado: hospedeiro não equipado",
+      "Skipped": {
+        "Invalid": "Ignorado: tinha problemas",
+        "Disabled": "Ignorado: evento desligado",
+        "Unavailable": "Ignorado: indisponível neste item"
+      },
+      "Socketed": {
+        "Locked": "Esta gema está encaixada em {item}. Extraia-a para editar os eventos."
+      },
+      "AskAgain": {
+        "Label": "Perguntar de novo",
+        "Hint": "Pergunta ao dono de novo, ou sorteia de novo. Cancelar mantém a concessão atual."
+      },
+      "Band": {
+        "Unavailable": "{name} · indisponível aqui",
+        "Temporary": "{name} · {left}",
+        "TemporaryFrom": "Temporário, de {event}"
+      },
+      "Temp": {
+        "Left": {
+          "Round": "falta 1 rodada",
+          "Rounds": "faltam {n} rodadas",
+          "UntilShortRest": "até o próximo descanso curto",
+          "UntilLongRest": "até o próximo descanso longo"
+        },
+        "Info": "Uma concessão temporária é extra: nunca muda a concessão principal nem um registro permanente, e nunca duplica algo já concedido."
+      },
+      "Permanent": {
+        "Gm": "Permanente: esta gema concede {granted}. {decided}. Ela não pergunta nem sorteia mais, em nenhum item.",
+        "ChosenBy": "Escolhido por {name} em {date}",
+        "ChosenByNoDate": "Escolhido por {name}",
+        "Chosen": "Escolhido em {date}",
+        "ChosenNoDate": "Escolhido",
+        "Rolled": "Sorteado em {date}",
+        "RolledNoDate": "Sorteado",
+        "All": "Tudo concedido em {date}",
+        "AllNoDate": "Tudo concedido",
+        "Player": "Esta gema sempre concede {granted}. Peça ao Mestre se isso deve mudar.",
+        "Missing": "{name} (não está mais na gema)"
+      },
+      "Dialog": {
+        "GrantTitle": "{kind} · {event}",
+        "Apply": "Aplicar",
+        "Cancel": "Cancelar",
+        "NotSaved": "A concessão não foi salva. Suas alterações continuam no diálogo."
+      },
+      "Field": {
+        "Question": {
+          "Label": "Pergunta",
+          "Hint": "Aparece no prompt. Vazio: “Escolha N”."
+        },
+        "Pool": {
+          "Label": "Grupo",
+          "Hint": "Só o que é concedido vale enquanto encaixada; o resto do grupo fica inativo. Efeitos e atividades fora do grupo continuam funcionando como hoje.",
+          "Effects": "Efeitos passivos",
+          "Activities": "Atividades",
+          "Empty": "Esta gema não tem efeitos passivos nem atividades.",
+          "Missing": "ausente"
+        },
+        "OptionLabel": "Rótulo no prompt (vazio: o nome)",
+        "Count": {
+          "Label": "Concede",
+          "Of": "de {total} marcados",
+          "All": "Igual ao total: concede tudo, sem prompt e sem sorteio.",
+          "Fewer": "Conceder menos",
+          "More": "Conceder mais"
+        },
+        "Mode": {
+          "Label": "Decidido por",
+          "player": "O jogador escolhe",
+          "random": "Sorteio",
+          "RandomHint": "Um sorteio não posta nada sozinho: adicione um passo de chat com {granted} para anunciá-lo."
+        },
+        "Permanence": {
+          "Label": "Dura",
+          "untilExtracted": "Até ser extraída",
+          "permanent": "Permanente",
+          "Hint": "Permanente: o primeiro resultado fica gravado na gema e não é perguntado nem sorteado de novo, em nenhum item. Descansos não o mudam; só o Perguntar de novo do Mestre."
+        },
+        "Duration": "Dura",
+        "Visibility": {
+          "Label": "Visível para",
+          "Everyone": "Todos",
+          "Gm": "Só o Mestre",
+          "Owner": "Dono e GM"
+        },
+        "Tokens": "Disponíveis: {tokens}"
+      },
+      "Lasts": {
+        "UntilShortRest": "Até o próximo descanso curto",
+        "UntilLongRest": "Até o próximo descanso longo",
+        "Rounds": {
+          "Label": "Rodadas",
+          "Hint": "Acaba depois de {rounds} rodadas de combate, ao extrair, ou na hora fora de combate. Um descanso longo também encerra “até o próximo descanso curto”.",
+          "Fewer": "Menos rodadas",
+          "More": "Mais rodadas",
+          "Value": "{rounds} rodadas"
+        }
+      },
+      "Setting": {
+        "Section": "Eventos de gema",
+        "Name": "Eventos de gema para jogadores",
+        "Hint": "Se os jogadores veem o painel Eventos no +Detalhes de uma gema. Só o Mestre edita eventos de gema.",
+        "Hidden": "Ocultos para jogadores",
+        "HiddenHint": "Os jogadores não veem o painel Eventos. Padrão.",
+        "ReadOnly": "Somente leitura para jogadores",
+        "ReadOnlyHint": "Os jogadores veem os eventos e a escolha que fizeram, sem editar.",
+        "NotSaved": "“Eventos de gema para jogadores” não foi salvo. Só um Mestre pode mudar isso.",
+        "ScriptName": "Macros próprias nas automações de gema",
+        "ScriptHint": "Uma consequência Rodar macro pode guardar JavaScript próprio. Ele roda com acesso total ao jogo, então por padrão só roda um texto que um GM salvou ou aprovou.",
+        "Script": {
+          "approved": "Só macros que um GM salvou ou aprovou",
+          "approvedHint": "Uma macro que um GM escreveu, salvou ou aprovou roda; qualquer outro texto espera um GM. Padrão.",
+          "all": "Sempre aprovar: toda macro roda",
+          "allHint": "Qualquer macro escrita numa automação de gema roda, sem aprovação.",
+          "off": "Nenhuma",
+          "offHint": "Nenhuma macro própria roda. Macros indicadas por UUID, feitas por um GM, continuam rodando."
+        },
+        "ScriptNotSaved": "“Macros próprias nas automações de gema” não foi salvo. Só um GM pode mudar."
+      },
+      "Prompt": {
+        "Inserting": "Inserindo em {item} · {actor}",
+        "Socketed": "Encaixada em {item} · {actor}",
+        "Replaces": "Substitui {gem}. Os passos de extração dela rodam primeiro, depois os desta gema.",
+        "ChooseN": "Escolha {count}",
+        "RestQuestion": "Trocar a concessão?",
+        "TempHeading": "Escolha {count} · dura {duration}",
+        "RestTitle": "{gem} · {rest}",
+        "Counter": "{picked} de {count}",
+        "ChooseMore": "Escolha mais {missing}",
+        "InsertWith": "Inserir com {granted}",
+        "ChangeTo": "Trocar para {granted}",
+        "ChangeToSelected": "Trocar pelo marcado",
+        "Keep": "Manter {granted}",
+        "KeepCurrent": "Manter atual",
+        "CurrentGrant": "a concessão atual",
+        "Take": "Pegar {granted}",
+        "Skip": "Pular",
+        "Current": "atual",
+        "Cancel": "Cancelar: não inserir",
+        "CancelReplace": "Cancelar: manter {gem}",
+        "HiddenOption": "Opção {n}",
+        "Kind": {
+          "effect": "efeito",
+          "activity": "atividade"
+        },
+        "ActiveAsTemporary": "Ativo como temporário",
+        "Context": {
+          "damageTaken": "{actor} sofreu {amount} de dano · {item}",
+          "healed": "{actor} recuperou {amount} pontos de vida · {item}",
+          "droppedToZero": "{actor} caiu a 0 pontos de vida · {item}"
+        },
+        "Note": "Isso vale até a gema ser extraída.",
+        "PermanentNote": "Sua escolha fica gravada na gema: ela não pergunta nem sorteia de novo, em nenhum item, a menos que o GM peça de novo.",
+        "RestNote": "Fechar ou deixar o tempo acabar mantém {granted}.",
+        "AskAgainNote": "O Mestre pergunta de novo. Fechar ou deixar o tempo acabar mantém {granted}.",
+        "TempNote": "Dura {duration}, ou até a gema ser extraída. Fechar ou deixar o tempo acabar não concede nada.",
+        "TimedOut": "Tempo esgotado para {gem}: nada foi alterado."
+      },
+      "PoolMark": {
+        "Option": "Opção",
+        "OptionTip": "Faz parte de uma escolha. Só vai para o item se o jogador escolher ou o sorteio tirar. Escolhas: {events}.",
+        "Temporary": "{event} (temporária)",
+        "Whole": "{event}, todo o pool",
+        "Automatic": "Automático",
+        "AutomaticChosenTip": "Dado com o pool inteiro de forma permanente. Vai para o item sempre que o item aceitar. O GM pode pedir uma nova escolha.",
+        "MixedTip": "Faz parte de concessões; não vai sozinho. Vai para o item quando uma concessão o dá: por escolha ou sorteio, ou com o pool inteiro onde indicado. Concessões: {events}.",
+        "AutomaticTip": "Faz parte de uma concessão que dá o pool inteiro, sem escolha e sem sorteio, quando o item aceita todo ele. Concessões: {events}.",
+        "Chosen": "Escolhido",
+        "ChosenTip": "Escolhido de forma permanente. Vai para o item sempre que o item aceitar. O GM pode pedir uma nova escolha.",
+        "Reserve": "Na reserva",
+        "Undo": "Desfazer escolha",
+        "UndoTitle": "Desfazer a escolha permanente",
+        "UndoConfirm": "A reserva volta para a gema e o próximo encaixe pergunta de novo.",
+        "UndoFailed": "A escolha não foi desfeita: a gema ainda a tem.",
+        "ReserveTip": "Deixados de fora pela escolha permanente. Ficam guardados na gema e voltam se o GM pedir uma nova escolha."
+      },
+      "Validation": {
+        "grant-pool-empty": "Escolha pelo menos um efeito ou atividade.",
+        "grant-count-invalid": "Conceda entre 1 e {max} (o número de opções marcadas).",
+        "grant-option-missing": "Não está mais nesta gema. Desmarque ou escolha outra.",
+        "grant-option-not-passive": "Usado por uma atividade desta gema; não pode ser concedido sozinho.",
+        "grant-option-duplicate": "Já está na lista.",
+        "grant-option-id-empty": "Esta opção perdeu o identificador. Remova e adicione de novo.",
+        "grant-option-id-duplicate": "Esta opção perdeu o identificador. Remova e adicione de novo.",
+        "grant-duplicate": "Este evento já tem uma concessão. Só uma por gema.",
+        "regrant-duplicate": "Este sub-evento já troca as concessões.",
+        "regrant-needs-grant": "Não há concessão para trocar: adicione um passo de concessão em Ao inserir.",
+        "regrant-permanent": "Esta concessão é permanente: descansos não a trocam. Só o Perguntar de novo do Mestre troca.",
+        "subevent-duplicate": "Esta gema já reage a {event}.",
+        "subevent-unknown": "Sub-evento desconhecido “{event}”. Remova-o ou atualize o módulo.",
+        "temp-pool-empty": "Escolha pelo menos um efeito ou atividade.",
+        "temp-count-invalid": "Conceda entre 1 e {max} (o número de opções marcadas).",
+        "temp-option-missing": "Não está mais nesta gema. Desmarque ou escolha outra.",
+        "temp-option-not-passive": "Usado por uma atividade desta gema; não pode ser concedido sozinho.",
+        "temp-option-duplicate": "Já está na lista.",
+        "temp-option-id-empty": "Esta opção perdeu o identificador. Remova e adicione de novo.",
+        "temp-option-id-duplicate": "Esta opção perdeu o identificador. Remova e adicione de novo.",
+        "temp-duplicate": "Este sub-evento já tem uma concessão temporária.",
+        "temp-rounds-invalid": "Dura pelo menos 1 rodada.",
+        "temp-overlaps-grant": "Também está na concessão principal: quando já estiver concedido, é ignorado aqui.",
+        "token-unknown": "{token} não é um valor conhecido. Você quis dizer {suggestion}?",
+        "token-unknown-no-suggestion": "{token} não é um valor conhecido.",
+        "kind-not-allowed": "Este tipo de passo não funciona neste evento.",
+        "condition-unknown": "Condição desconhecida “{type}”. Escolha Sempre ou Só se o item hospedeiro estiver equipado.",
+        "condition-invalid": "A condição salva é inválida. Escolha Sempre ou Só se o item hospedeiro estiver equipado.",
+        "effect-gem-type": "Este efeito não pode ir pela gema (um encantamento, ou uma condição com níveis, como Exaustão): escolha No personagem.",
+        "effect-gem-on-extracted": "“Na gema” não funciona quando a gema é extraída: ela já saiu do item. Escolha “No personagem”.",
+        "script-unapproved": "Um GM precisa aprovar esta macro antes que ela rode: abra e salve, ou Aprovar.",
+        "script-disabled": "Macros próprias estão desligadas neste mundo: esta nunca roda. Mude em Configurar Sockets › Permissões.",
+        "event-unknown": "Evento desconhecido “{event}”. Escolha outro ou atualize o módulo.",
+        "event-unavailable": "Este evento ainda não está disponível. Escolha outro.",
+        "consequence-limit": "Até {max} consequências por automação.",
+        "grant-only-inserted": "Uma concessão só funciona quando a gema é encaixada.",
+        "regrant-socketed-only": "Escolher de novo só funciona com a gema encaixada: depois de descansos ou mudanças de pontos de vida.",
+        "temp-not-extracted": "Uma concessão temporária não funciona quando a gema é extraída.",
+        "temp-exists": "Esta automação já tem uma concessão temporária.",
+        "effect-missing": "Crie o efeito ou solte um aqui.",
+        "status-unknown": "Condição desconhecida “{value}”: ela pode vir de um módulo desligado.",
+        "activity-missing": "Esta atividade não está mais na gema.",
+        "activity-gone-on-extract": "Quando a gema é extraída, as atividades dela já saíram do item.",
+        "damage-formula-empty": "Informe um valor ou uma fórmula.",
+        "damage-type-unknown": "Tipo de dano desconhecido “{value}”.",
+        "message-empty": "Escreva a mensagem.",
+        "macro-missing": "Solte uma macro ou escreva uma.",
+        "macro-not-gm": "Só rodam macros criadas por um GM.",
+        "macro-not-on-hp": "Macros não rodam em eventos de pontos de vida: uma macro poderia disparar esta automação de novo. Mova-a para outro evento.",
+        "needs-sc-resources": "Precisa do SC Resources: ignorada enquanto ele estiver desligado.",
+        "sc-resources-api-missing": "Esta versão do SC Resources não faz isso. Atualize-o.",
+        "event-id-invalid": "Escolha um evento do SC Resources.",
+        "resource-id-invalid": "Escolha um recurso."
+      },
+      "SubEvent": {
+        "Name": {
+          "shortRest": "Descanso curto",
+          "longRest": "Descanso longo",
+          "damageTaken": "Sofre dano",
+          "healed": "É curado",
+          "droppedToZero": "Cai a 0 pontos de vida",
+          "turnStart": "Começa o turno",
+          "turnEnd": "Termina o turno"
+        }
+      },
+      "Automations": {
+        "Title": "Automações",
+        "Info": "Escolha um evento e depois o que acontece, em ordem. Efeitos criados aqui ficam na automação.",
+        "Add": "Adicionar automação",
+        "Max": "Até {max} automações por gema."
+      },
+      "Active": {
+        "Title": "Ativo aqui"
+      },
+      "Automation": {
+        "New": "Nova automação: escolha um evento",
+        "Edit": "Editar automação",
+        "Close": "Fechar",
+        "Remove": "Remover automação",
+        "Reorder": "Arraste para reordenar, ou Alt+Cima e Alt+Baixo",
+        "Enabled": "Ativada: {event}",
+        "When": "Quando",
+        "Event": "Evento",
+        "ChooseEvent": "— Escolha um evento —",
+        "Limit": "Limite",
+        "Condition": "Condição",
+        "Consequences": "Consequências, em ordem",
+        "NoConsequences": "Nada acontece ainda. Adicione uma consequência abaixo.",
+        "AddConsequence": "Adicionar consequência",
+        "MaxConsequences": "Até {max} consequências por automação.",
+        "Last": "Último: {result}",
+        "Off": "Desligada",
+        "HasErrors": "Ignorada até ser corrigida"
+      },
+      "Event": {
+        "Title": {
+          "inserted": "Ao ser encaixada",
+          "extracted": "Ao ser extraída",
+          "shortRest": "Depois de um descanso curto",
+          "longRest": "Depois de um descanso longo",
+          "damageTaken": "Quando o portador sofre dano",
+          "healed": "Quando o portador é curado",
+          "droppedToZero": "Quando o portador cai a 0 pontos de vida",
+          "turnStart": "Quando o portador começa o turno",
+          "turnEnd": "Quando o portador termina o turno"
+        },
+        "Name": {
+          "inserted": "Encaixada",
+          "extracted": "Extraída",
+          "shortRest": "Descanso curto",
+          "longRest": "Descanso longo",
+          "damageTaken": "Sofre dano",
+          "healed": "É curado",
+          "droppedToZero": "Cai a 0 pontos de vida",
+          "turnStart": "Começa o turno",
+          "turnEnd": "Termina o turno"
+        },
+        "Group": {
+          "socket": "Encaixe",
+          "rest": "Descanso",
+          "hp": "Pontos de vida",
+          "turn": "Turno"
+        },
+        "Soon": "{event} (em breve)",
+        "Unknown": "Evento desconhecido “{event}”"
+      },
+      "Limit": {
+        "every": "Toda vez",
+        "oncePerRound": "Uma vez por rodada",
+        "oncePerTurn": "Uma vez por turno"
+      },
+      "Chip": {
+        "IfEquipped": "Se equipado",
+        "NoConsequences": "Sem consequências",
+        "Grant": "Concede {count} de {total}",
+        "Regrant": "Escolher de novo",
+        "TempGrant": "Temporária {count} de {total}",
+        "Remove": "Remover {name}",
+        "RemoveOwn": "Remover seus efeitos",
+        "EffectMissing": "Efeito ainda não criado",
+        "Fire": "Disparar {name}",
+        "Message": "Mensagem no chat",
+        "Damage": "Dano {amount}",
+        "Heal": "Cura {amount}",
+        "Resource": {
+          "add": "+{amount} {resource}",
+          "subtract": "−{amount} {resource}",
+          "set": "{resource} = {amount}"
+        },
+        "Effect": {
+          "gem": "{name} · na gema",
+          "actor": "{name} · no personagem"
+        }
+      },
+      "Consequence": {
+        "Type": {
+          "grant": "Conceder da gema",
+          "regrant": "Escolher concessões de novo",
+          "tempGrant": "Concessão temporária",
+          "status": "Aplicar condição",
+          "effect": "Aplicar efeito",
+          "removeStatus": "Remover condição",
+          "removeEffect": "Remover efeito",
+          "activity": "Usar atividade",
+          "event": "Disparar evento",
+          "message": "Mensagem no chat",
+          "macro": "Rodar macro",
+          "damage": "Dano ou cura",
+          "resource": "Mudar um recurso"
+        },
+        "Remove": "Remover consequência",
+        "Reorder": "Arraste para reordenar, ou Alt+Cima e Alt+Baixo",
+        "Clear": "Limpar",
+        "Grant": {
+          "Edit": "Editar concessão…",
+          "WithInsertion": "Concedida junto com o encaixe, em qualquer posição da lista."
+        },
+        "Regrant": {
+          "Note": "Mesmo pool e mesmo prompt da concessão feita no encaixe."
+        },
+        "Effect": {
+          "NewName": "Novo efeito",
+          "Kept": "Guardado nesta automação, fora da aba Efeitos",
+          "Create": "Criar efeito",
+          "DropHint": "ou solte um Active Effect para guardar uma cópia",
+          "Edit": "Editar efeito",
+          "Clear": "Limpar efeito",
+          "WhereLabel": "Onde",
+          "Where": {
+            "gem": "Na gema",
+            "actor": "No personagem"
+          },
+          "WhereHint": {
+            "gem": "Vai para o item como os efeitos da própria gema, chega ao personagem por ele e sai quando a gema é extraída.",
+            "actor": "Aplicado ao personagem com a duração do próprio efeito; continua depois que a gema é extraída."
+          },
+          "WhereExtracted": "Aqui só no personagem: na extração, a gema já saiu do item."
+        },
+        "RemoveEffect": {
+          "Placeholder": "Solte um Active Effect ou digite o nome dele",
+          "Own": "Vazio: os efeitos que esta gema aplicou, no item e no personagem",
+          "All": "Todos eles"
+        },
+        "Activity": {
+          "FromGem": "Desta gema",
+          "Choose": "— Escolha uma, ou solte qualquer uma —",
+          "Drop": "Solte uma magia ou atividade",
+          "Consume": "Pagar os custos",
+          "Uuid": "Ou o UUID de qualquer atividade"
+        },
+        "Event": {
+          "Hint": "Dispara um evento do SC Resources; as automações que o escutam reagem."
+        },
+        "Message": {
+          "Placeholder": "{actor} sente {gem}…"
+        },
+        "Macro": {
+          "Own": "Macro própria",
+          "Edit": "Editar macro",
+          "Write": "Escrever macro",
+          "View": "Ver macro",
+          "Drop": "Solte aqui uma Macro de um GM",
+          "Uuid": "Ou o UUID de uma macro de GM",
+          "State": {
+            "script-disabled": "Macros próprias estão desligadas neste mundo",
+            "approved": "Roda",
+            "unapproved": "Aguardando aprovação de um GM"
+          }
+        },
+        "Unavailable": "{name} (indisponível)",
+        "Resource": {
+          "IdPlaceholder": "Id do recurso",
+          "Resource": "Recurso",
+          "OperationLabel": "Mudança",
+          "Amount": "Valor",
+          "Placeholder": "2 ou @event.amount",
+          "Operation": {
+            "add": "Somar",
+            "subtract": "Subtrair",
+            "set": "Definir"
+          },
+          "Summary": {
+            "add": "Soma {amount} a {resource}",
+            "subtract": "Subtrai {amount} de {resource}",
+            "set": "Define {resource} como {amount}"
+          }
+        },
+        "ReferenceRefused": "{uuid} não é algo que esta consequência possa usar.",
+        "Damage": {
+          "Placeholder": "1d6 ou @event.amount",
+          "Type": "Tipo de dano",
+          "GroupDamage": "Dano",
+          "GroupHealing": "Cura",
+          "Chat": "Mostrar a rolagem",
+          "Take": "Sofre {amount} de dano {type}",
+          "Gain": "Recebe {amount} de {type}"
+        },
+        "Formula": {
+          "Hint": "Um número ou uma fórmula com dados, usando os dados de rolagem do ator e @event.amount, o que aconteceu."
+        }
+      },
+      "Reason": {
+        "effect-gem-type": "Este efeito não pode ir pela gema (um encantamento, ou uma condição com níveis, como Exaustão): escolha No personagem.",
+        "choose-event-first": "Escolha um evento primeiro",
+        "grant-only-inserted": "Só ao ser encaixada",
+        "grant-exists": "Esta gema já tem uma concessão",
+        "regrant-socketed-only": "Só com a gema encaixada",
+        "regrant-needs-grant": "Precisa de uma concessão no encaixe",
+        "temp-not-extracted": "Não na extração",
+        "temp-exists": "Já existe uma nesta automação",
+        "needs-sc-resources": "Precisa do SC Resources",
+        "sc-resources-api-missing": "Esta versão do SC Resources não faz isso",
+        "macro-not-on-hp": "Não em eventos de pontos de vida"
+      },
+      "Write": {
+        "Unavailable": "Esta mudança não está disponível: a lógica de eventos de gema desta versão não a suporta."
+      },
+      "MacroEditor": {
+        "Title": "Macro",
+        "Label": "Macro desta automação",
+        "Hint": "JavaScript, executado como uma macro de script quando a automação roda, no cliente que a executa (normalmente o do GM). Pode usar await.",
+        "Variables": "Variáveis",
+        "Approve": "Aprovar",
+        "ApproveHint": "Permite que este texto exato rode. Salvar como GM também aprova.",
+        "Save": "Salvar macro",
+        "SaveFailed": "A macro não pôde ser salva.",
+        "ApproveFailed": "A macro não pôde ser aprovada; ela não roda até ser aprovada.",
+        "TooLong": "Uma macro guarda no máximo {max} caracteres.",
+        "ReadOnly": "Só o GM pode alterar esta macro.",
+        "ReadOnlyCopy": "Esta gema está num encaixe: a macro dela é alterada na própria gema, não aqui.",
+        "Close": "Fechar",
+        "Status": {
+          "off": "Macros próprias estão desligadas neste mundo: esta macro nunca roda.",
+          "all": "Toda macro é aprovada neste mundo: esta roda sempre que a automação roda.",
+          "approved": "Aprovada: este texto exato roda.",
+          "unapproved": "Ainda não aprovada: salve, ou Aprovar.",
+          "pending": "Ainda não aprovada: roda quando um GM salvar ou aprovar.",
+          "empty": "Uma macro roda quando um GM salva ou aprova o texto exato."
+        }
       }
     },
     "GemFormula": {
@@ -357,11 +1013,30 @@
         "SelectHint": "Escolha um ou mais tipos de item.",
         "Save": "Salvar",
         "Reset": "Restaurar padrões",
-        "UnsavedChanges": "Você tem alterações não salvas."
+        "UnsavedChanges": "Você tem alterações não salvas.",
+        "LimitHint": "Máx. de soquetes: deixe vazio para herdar. Um subtipo herda do seu tipo de item, e um tipo de item herda do limite padrão acima. Use -1 para ilimitado. O GM também pode definir o limite de um item específico na aba Soquetes dele.",
+        "ColumnType": "Tipo de item",
+        "ColumnMax": "Máx. de soquetes",
+        "ColumnSource": "Origem",
+        "ColumnSubtypes": "Subtipos",
+        "SubtypeCount": "{count} subtipos",
+        "SubtypeCountOne": "{count} subtipo",
+        "OwnCount": "{count} próprios",
+        "OwnCountOne": "{count} próprio",
+        "Source": {
+          "Own": "Limite próprio",
+          "Unlimited": "Ilimitado",
+          "Default": "Limite padrão",
+          "FromType": "de {type}"
+        },
+        "MaxAriaLabel": "Máx. de soquetes para {label}",
+        "InheritedTooltip": "Herdado: {value} ({source}). Deixe vazio para continuar herdando.",
+        "Invalid": "Informe um número inteiro igual ou maior que -1, ou deixe vazio para herdar.",
+        "ToggleSubtypes": "Limites por subtipo"
       },
       "MaxSockets": {
-        "Name": "Número máximo de soquetes por item",
-        "Hint": "Número máximo de soquetes que um item pode ter. Use -1 para ilimitado."
+        "Name": "Limite padrão",
+        "Hint": "Quantos soquetes um item pode ter quando o subtipo, o tipo de item e o próprio item não têm limite próprio. Use -1 para ilimitado."
       },
       "DeleteOnRemoval": {
         "Name": "Destruir gema ao remover",
@@ -452,6 +1127,45 @@
         "Name": "Mostrar badges de gemas nos Favoritos",
         "Hint": "Se habilitado, itens com gemas encaixadas também mostram os badges das gemas na seção de Favoritos da ficha de personagem."
       },
+      "UiTheme": {
+        "Name": "Tema das janelas",
+        "Hint": "Cores das janelas e diálogos deste módulo para toda a mesa. A janela mostra o tema escolhido na hora; ele vale para as outras janelas e para os jogadores depois de salvar. O Padrão do Foundry usa o visual do próprio Foundry.",
+        "Scope": "Mesa toda",
+        "NotSaved": "O tema das janelas não foi salvo. Outro módulo pode ter bloqueado a alteração.",
+        "Groups": {
+          "foundry": "Foundry",
+          "dark": "Escuros",
+          "light": "Claros",
+          "contrast": "Alto contraste"
+        },
+        "Choices": {
+          "foundry": "Padrão do Foundry",
+          "verdant": "SC Verdant",
+          "obsidian": "Obsidiana",
+          "ruby": "Rubi",
+          "sapphire": "Safira",
+          "amethyst": "Ametista",
+          "amber": "Âmbar",
+          "aquamarine": "Água-marinha",
+          "forge": "Forja",
+          "penumbra": "Penumbra",
+          "fey": "Crepúsculo Feérico",
+          "parchment": "Pergaminho",
+          "moonstone": "Pedra-da-lua",
+          "rosequartz": "Quartzo-rosa",
+          "celestial": "Celeste",
+          "jade": "Jade",
+          "hc-dark": "Alto contraste, escuro",
+          "hc-light": "Alto contraste, claro"
+        },
+        "Sample": {
+          "Title": "Remover gema",
+          "Chip": "Fogo",
+          "Danger": "Rachada",
+          "No": "Não",
+          "Yes": "Sim, remover"
+        }
+      },
       "SocketTabLayout": {
         "Name": "Layout da aba de soquetes",
         "Hint": "Escolha como a aba de soquetes será exibida.",
@@ -477,7 +1191,9 @@
         "Hint": "Entre no servidor do Discord da Shattered Codex."
       },
       "CommunityLinks": {
-        "Aria": "Links da comunidade"
+        "Aria": "Links da comunidade",
+        "NotePatreon": "Está gostando deste módulo? Considere apoiar no Patreon para ter acesso a muitos outros módulos, e dê uma olhada na wiki.",
+        "NoteDiscord": "Tem uma sugestão ou encontrou um bug? Me conte no canal do Discord."
       },
       "SocketBehaviorMenu": {
         "Name": "Configurações de soquetes",
@@ -489,7 +1205,7 @@
         "Cancel": "Cancelar",
         "Sections": {
           "Rules": "Regras de soquetes",
-          "RulesHint": "Controle quem pode editar soquetes e como as gemas se comportam ao serem encaixadas ou removidas.",
+          "RulesHint": "Defina quantos soquetes um item pode ter e o que acontece com as gemas neles.",
           "Display": "Exibição",
           "DisplayHint": "Ajuste como o dano das gemas e a aba de soquetes são apresentados na interface."
         }
@@ -501,19 +1217,21 @@
         "Title": "Simple Sockets — Configurações",
         "Tabs": {
           "Rules": "Regras de soquete",
-          "RulesHint": "Defina quantos soquetes um item pode ter e o que acontece com as gemas neles.",
+          "RulesHint": "Escolha o que acontece com as gemas, quais tipos de item podem receber soquetes e quantos cada um comporta.",
           "Permissions": "Permissões",
           "PermissionsHint": "Escolha o papel mínimo necessário para alterar os soquetes de um item.",
           "Checks": "Testes de gema",
           "ChecksHint": "Opcionalmente, exija uma rolagem para encaixar ou retirar uma gema e decida o que uma falha causa.",
           "Display": "Exibição",
-          "DisplayHint": "Ajuste como o dano de gemas e a aba de soquetes aparecem na interface.",
-          "Types": "Tipos de item",
-          "TypesHint": "Escolha quais tipos de item podem receber soquetes.",
+          "DisplayHint": "Escolha o tema das janelas do módulo e ajuste como o dano das gemas e a aba de soquetes aparecem na interface.",
           "Subtypes": "Subtipos de gema",
           "SubtypesHint": "Selecione quais subtipos de saque contam como gemas e gerencie subtipos personalizados. Novos subtipos personalizados aparecem na seleção acima assim que são adicionados.",
           "Advanced": "Avançado",
           "AdvancedHint": "Opções pessoais deste navegador: o popup de novidades e os logs de diagnóstico."
+        },
+        "Sections": {
+          "Gems": "Gemas",
+          "Limits": "Tipos de item e limites"
         },
         "CustomBadge": "personalizado",
         "Save": "Salvar alterações",
@@ -736,7 +1454,7 @@
             },
             "IgnoreMaxSockets": {
               "Label": "Ignorar limite de sockets",
-              "Hint": "Quando ativado, esta activity pode adicionar um socket mesmo se o item já estiver no limite global de sockets."
+              "Hint": "Quando ativado, esta activity pode adicionar um socket mesmo se o item já estiver no limite de sockets dele (do item, subtipo, tipo ou global)."
             },
             "TargetCondition": {
               "Label": "Condição do item alvo",
@@ -1093,15 +1811,21 @@
           "App": {
             "Title": "Escolha as gemas para reparar",
             "Subtitle": "{actor} tem {count} gemas quebradas. Escolha até {limit} para reparar.",
+            "SubtitleOne": "{actor} tem {count} gema quebrada. Escolha até {limit} para reparar.",
             "SubtitleAll": "{actor} tem {count} gemas quebradas. Escolha quais reparar.",
+            "SubtitleAllOne": "{actor} tem {count} gema quebrada. Selecione-a para reparar.",
             "Confirm": "Reparar",
             "Selected": "{count} selecionadas",
-            "SelectedOf": "{count} de {limit} selecionadas"
+            "SelectedOne": "{count} selecionada",
+            "SelectedOf": "{count} de {limit} selecionadas",
+            "SelectedOfOne": "{count} de {limit} selecionada"
           },
           "BreakApp": {
             "Title": "Escolha as gemas para quebrar",
             "Subtitle": "{actor} tem {count} gemas intactas. Escolha até {limit} para quebrar.",
+            "SubtitleOne": "{actor} tem {count} gema intacta. Escolha até {limit} para quebrar.",
             "SubtitleAll": "{actor} tem {count} gemas intactas. Escolha quais quebrar.",
+            "SubtitleAllOne": "{actor} tem {count} gema intacta. Selecione-a para quebrar.",
             "Confirm": "Quebrar"
           },
           "BreakRollFlavor": "Quebra de gema: {gem}",
@@ -1117,6 +1841,31 @@
             "NoBrokenGems": "{actor} não tem gemas quebradas para reparar.",
             "NoIntactGems": "{actor} não tem gemas para quebrar.",
             "InvalidDcFormula": "A fórmula da CD de reparo \"{formula}\" não pôde ser resolvida; usando CD {dc}."
+          }
+        },
+        "GemReset": {
+          "Title": "Redefinir gema",
+          "Hint": "Desfaz a escolha permanente gravada em gemas do inventário do usuário, para que o próximo encaixe pergunte de novo.",
+          "Sections": {
+            "Configuration": "Configuração"
+          },
+          "Fields": {
+            "TargetingHint": "Ao usar, escolha gemas do inventário do usuário que tenham uma escolha permanente. Cada uma recebe de volta o que deixou de fora e pergunta de novo no próximo encaixe. Usos gastos e gemas quebradas ficam como estão; gemas encaixadas não são afetadas."
+          },
+          "App": {
+            "Title": "Escolha as gemas para redefinir",
+            "Subtitle": "{actor} tem {count} gemas com escolha permanente. Escolha quais redefinir.",
+            "SubtitleOne": "{actor} tem {count} gema com escolha permanente. Selecione-a para redefinir.",
+            "Confirm": "Redefinir",
+            "Selected": "{count} selecionadas",
+            "SelectedOne": "{count} selecionada"
+          },
+          "Warnings": {
+            "NoActor": "Esta atividade precisa ser usada por um ator.",
+            "NoDecidedGems": "{actor} não tem gemas com escolha permanente para redefinir."
+          },
+          "Notifications": {
+            "Reset": "{name}: escolha desfeita. O próximo encaixe pergunta de novo."
           }
         }
       }
@@ -1244,6 +1993,16 @@
       "Name": "Gema não identificada",
       "CannotInspect": "Esta gema não pode ser inspecionada até ser identificada.",
       "Description": "Esta gema não foi identificada."
+    },
+    "SocketLimit": {
+      "Source": {
+        "Item": "Este item",
+        "Subtype": "Subtipo do item",
+        "Type": "Tipo de item",
+        "Global": "Limite padrão"
+      },
+      "OverrideLabel": "Limite de soquetes deste item",
+      "OverrideTooltip": "Limite de soquetes deste item (só GM). Vazio herda {value} ({source}). Use -1 para ilimitado."
     }
   }
 }

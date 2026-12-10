@@ -6,6 +6,7 @@
     "test": "node --test"
   },
   "devDependencies": {
+    "handlebars": "^4.7.10",
     "jsdom": "^29.1.1"
   }
 }

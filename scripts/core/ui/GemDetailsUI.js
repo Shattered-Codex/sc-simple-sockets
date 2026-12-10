@@ -6,12 +6,13 @@ import { GemTagService } from "../../domain/gems/GemTagService.js";
 import { GemRecoveryService } from "../services/GemRecoveryService.js";
 import { SocketStore } from "../SocketStore.js";
 import { ItemResolver } from "../ItemResolver.js";
+import { GemEventsPane } from "./GemEventsPane.js";
 
 export class GemDetailsUI {
   static #handler = null;
   static SELECTOR = '[data-sc-sockets="gem-details-container"]';
   static DAMAGE_SECTION_SELECTOR = '[data-sc-sockets="gem-details"]';
-  static PANES = ["combat", "resource", "tags"];
+  static PANES = ["combat", "resource", "tags", "events"];
   /** Remembers the active +Details pane per gem so it survives sheet re-renders. */
   static #activePanes = new Map();
 
@@ -56,6 +57,9 @@ export class GemDetailsUI {
     if (isSnapshotDoc) {
       GemDetailsUI.#disableSnapshotFields(container);
     }
+
+    // The Events pane binds itself on every render (it marks its own root).
+    GemEventsPane.bind(sheet, container);
 
     if (container.dataset.scSocketsGemDetailsBound === "true") {
       return;
@@ -159,7 +163,7 @@ export class GemDetailsUI {
 
     container.dataset.scSocketsGemDetailsBound = "true";
     GemDetailsUI.#normalizeDamageTypeSelections(container);
-    GemDetailsUI.#activatePane(container, GemDetailsUI.#activePanes.get(item?.uuid), item);
+    GemDetailsUI.#activatePane(container, GemDetailsUI.#activePanes.get(GemDetailsUI.#paneKey(item)), item);
   }
 
   /**
@@ -243,6 +247,18 @@ export class GemDetailsUI {
     sheet?.render?.();
   }
 
+  /**
+   * Where the active pane is remembered: the gem's uuid, or for a gem opened
+   * from a socket (a temporary document, possibly without an id) the socket
+   * it came from, so a re-render (e.g. after Ask again) keeps the pane.
+   */
+  static #paneKey(item) {
+    if (item?.uuid) return item.uuid;
+    const source = item?.[Constants.PROP_SOCKET_SOURCE];
+    if (!source?.hostItem) return null;
+    return `${source.hostItem.uuid ?? source.hostItem.id}#${source.slotIndex}#${source.gemInstanceId ?? ""}`;
+  }
+
   static #activatePane(container, pane, item) {
     const pills = container?.querySelectorAll?.('[data-action="showGemPane"]') ?? [];
     const panes = container?.querySelectorAll?.("[data-sc-sockets-pane]") ?? [];
@@ -250,7 +266,11 @@ export class GemDetailsUI {
       return;
     }
 
-    const active = GemDetailsUI.PANES.includes(pane) ? pane : GemDetailsUI.PANES[0];
+    // A pane may be missing for this user (Events is hidden from players by
+    // default): fall back to the first pill this sheet actually shows.
+    const shown = Array.from(pills, (pill) => pill.dataset.pane);
+    const available = shown.length ? GemDetailsUI.PANES.filter((name) => shown.includes(name)) : GemDetailsUI.PANES;
+    const active = available.includes(pane) ? pane : (available[0] ?? GemDetailsUI.PANES[0]);
     for (const pill of pills) {
       const isActive = pill.dataset.pane === active;
       pill.classList.toggle("active", isActive);
@@ -260,8 +280,9 @@ export class GemDetailsUI {
       element.hidden = element.dataset.scSocketsPane !== active;
     }
 
-    if (item?.uuid) {
-      GemDetailsUI.#activePanes.set(item.uuid, active);
+    const key = GemDetailsUI.#paneKey(item);
+    if (key) {
+      GemDetailsUI.#activePanes.set(key, active);
     }
   }
 

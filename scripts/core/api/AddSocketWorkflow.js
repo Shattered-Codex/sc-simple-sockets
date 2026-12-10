@@ -1,6 +1,7 @@
 import { Constants } from "../Constants.js";
 import { ModuleSettings } from "../settings/ModuleSettings.js";
 import { SocketService } from "../services/SocketService.js";
+import { SocketLimitService } from "../services/SocketLimitService.js";
 import { SocketSlotConfigService } from "../services/SocketSlotConfigService.js";
 import { SelectionController } from "./SelectionController.js";
 import { normalizeSlotConfig, normalizeSlotColor } from "../helpers/socketSlotConfig.js";
@@ -188,6 +189,7 @@ export class AddSocketWorkflow {
     );
     while (true) {
       const result = await DialogV2.wait({
+        classes: [Constants.DIALOG_THEME_CLASS],
         window: { title },
         content: `
           <form class="standard-form">
@@ -276,7 +278,9 @@ export class AddSocketWorkflow {
             action: "cancel",
             label: cancelLabel,
             icon: "fas fa-xmark",
-            callback: () => null
+            // Not null: DialogV2 resolves `callback() ?? button.action`, and
+            // the truthy "cancel" would be read as a saved form.
+            callback: () => false
           }
         ]
       }, { rejectClose: false });
@@ -325,6 +329,7 @@ export class AddSocketWorkflow {
 
       if (!canEditItem(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Macro.AddSocket.ItemPermissionTitle",
@@ -350,6 +355,7 @@ export class AddSocketWorkflow {
 
       if (!isSocketable(item)) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Macro.AddSocket.InvalidTypeTitle",
@@ -373,10 +379,12 @@ export class AddSocketWorkflow {
         continue;
       }
 
-      const max = ModuleSettings.getMaxSockets();
+      const maxSockets = SocketLimitService.getMaxSockets(item);
+      const max = SocketLimitService.formatLimit(maxSockets);
       const count = getSocketCount(item);
-      if (!bypassWorldSocketLimit && Number.isFinite(max) && count >= max) {
+      if (!bypassWorldSocketLimit && count >= maxSockets) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Macro.AddSocket.MaxReachedTitle",
@@ -403,6 +411,7 @@ export class AddSocketWorkflow {
       const targetValidation = await this.#validateTargetItem(item);
       if (targetValidation.ok === false) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: targetValidation.title
           },
@@ -424,6 +433,7 @@ export class AddSocketWorkflow {
       }
 
       const confirmed = await DialogV2.confirm({
+        classes: [Constants.DIALOG_THEME_CLASS],
         window: {
           title: Constants.localize(
             "SCSockets.Macro.AddSocket.ConfirmTitle",
@@ -441,6 +451,7 @@ export class AddSocketWorkflow {
 
       if (!confirmed) {
         const retry = await DialogV2.confirm({
+          classes: [Constants.DIALOG_THEME_CLASS],
           window: {
             title: Constants.localize(
               "SCSockets.Macro.AddSocket.SelectAnotherTitle",
@@ -466,12 +477,16 @@ export class AddSocketWorkflow {
           return { success: false, reason: "cancelled" };
         }
 
-        await SocketService.addSlot(item, {
+        // The service queue revalidates the limit and warns the user itself when it refuses.
+        const result = await SocketService.addSlot(item, {
           ignoreMaxSockets: bypassWorldSocketLimit,
           bypassWorldSocketLimit,
           bypassPermission: !hasModulePermission,
           slotConfig
         });
+        if (!result?.success) {
+          return { success: false, reason: result?.reason ?? "error" };
+        }
         this.#notify(
           "info",
           "SCSockets.Macro.AddSocket.Success",
