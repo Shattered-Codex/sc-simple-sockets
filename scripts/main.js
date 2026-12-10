@@ -46,6 +46,7 @@ import { GemEventTemporaryService } from "./core/services/GemEventTemporaryServi
 import { GemActivityConsequence } from "./core/services/GemActivityConsequence.js";
 import { GemEventScriptTrust } from "./core/services/GemEventScriptTrust.js";
 import { GemEventsRenderSync } from "./core/ui/GemEventsRenderSync.js";
+import { UiThemeService } from "./core/ui/UiThemeService.js";
 
 const gemSheet = new GemSheetExtension();
 const itemSocketSheet = new ItemSocketExtension();
@@ -110,6 +111,8 @@ Hooks.once("setup", () => {
   if (Constants.isDebugEnabled()) {
     console.log(`${Constants.MODULE_ID} | setup`);
   }
+  // World settings are loaded here: no window of the module opens without its theme.
+  UiThemeService.applyStored();
 
   gemSheet.applyChanges();
   itemSocketSheet.applyChanges();

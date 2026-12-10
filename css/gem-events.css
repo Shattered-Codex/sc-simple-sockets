@@ -1051,7 +1051,7 @@
   color: var(--sc-sockets-gc-text-on-acc);
 }
 
-.sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button.is-primary:hover:not(:disabled) { background: #26c084; }
+.sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button.is-primary:hover:not(:disabled) { background: var(--sc-sockets-gc-accent-hover); }
 .sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button:disabled { opacity: 0.45; cursor: not-allowed; }
 .sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button:focus { outline: 1px solid var(--sc-sockets-gc-accent); outline-offset: 1px; box-shadow: none; }
 .sc-sockets-gem-grant .sc-sockets-gem-event-step__footer button:focus-visible { outline-width: 2px; }
@@ -1380,39 +1380,6 @@
 }
 
 .sc-sockets-gem-macro__head,
-/* A player reads the macro: the same dark panel, as a readonly textarea (focusable, selectable, read aloud). */
-.sc-sockets-gem-macro__readonly {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 10px 14px 0;
-  color: var(--sc-sockets-gc-text-dim);
-  font-size: 12px;
-}
-
-.sc-sockets-gem-macro textarea.sc-sockets-gem-macro__code {
-  flex: 1 1 auto;
-  min-height: 12rem;
-  margin: 8px 14px 0;
-  padding: 8px 10px;
-  border: 1px solid var(--sc-sockets-gc-border);
-  border-radius: 6px;
-  background: var(--sc-sockets-gc-code-bg);
-  /* The code panel's fixed text colour (it is dark in every theme). */
-  color: #e6e8ea;
-  font-family: var(--font-monospace, "JetBrains Mono", ui-monospace, monospace);
-  font-size: 12.5px;
-  line-height: 1.5;
-  white-space: pre;
-  resize: none;
-  color-scheme: dark;
-}
-
-.sc-sockets-gem-macro textarea.sc-sockets-gem-macro__code:focus-visible {
-  outline: 2px solid var(--sc-sockets-gc-accent);
-  outline-offset: 1px;
-}
-
 .sc-sockets-gem-macro__variables {
   display: flex;
   flex-wrap: wrap;
@@ -1497,15 +1464,21 @@
    The panel is dark in either Foundry theme, so text, caret and syntax take Foundry's own dark-theme values
    (foundry2.css, code-mirror); the light theme would otherwise paint dark text on the dark panel. */
 .sc-sockets-gem-macro code-mirror {
+  /* The panel is dark in every UI theme, light ones included: its colours do not follow the theme. */
+  --sc-sockets-code-text: #e6e8ea;
+  --sc-sockets-code-gutter: #1b1f22;
+  --sc-sockets-code-line: #2e353d;
+  --sc-sockets-code-mute: #87909c;
+  --sc-sockets-code-edge: #5893d1;
   --input-background-color: var(--sc-sockets-gc-code-bg);
   --input-border-color: transparent;
   --input-box-shadow: none;
-  --input-text-color: var(--sc-sockets-gc-text);
-  --input-focus-text-color: var(--sc-sockets-gc-text);
+  --input-text-color: var(--sc-sockets-code-text);
+  --input-focus-text-color: var(--sc-sockets-code-text);
   --input-focus-outline-color: transparent;
-  --gutter-background-color: var(--sc-sockets-gc-bg-1);
-  --gutter-border-color: var(--sc-sockets-gc-border);
-  --gutter-text-color: var(--sc-sockets-gc-text-mute);
+  --gutter-background-color: var(--sc-sockets-code-gutter);
+  --gutter-border-color: var(--sc-sockets-code-line);
+  --gutter-text-color: var(--sc-sockets-code-mute);
   --active-line-color: #ffffff08;
   /* Dark enough that every syntax colour keeps 4.5:1 over a selection (worst: #e06c75 at 4.6:1). */
   --color-text-selection-bg: #18293b;
@@ -1513,7 +1486,7 @@
   --syntax-comment-color: #8f99a3;
   --syntax-operator-color: #56b6c2;
   --syntax-separator-color: var(--syntax-operator-color);
-  --syntax-brace-color: var(--sc-sockets-gc-text);
+  --syntax-brace-color: var(--sc-sockets-code-text);
   --syntax-parenthesis-color: var(--syntax-brace-color);
   --syntax-square-bracket-color: var(--syntax-brace-color);
   --syntax-var-name-color: #e06c75;
@@ -1522,19 +1495,19 @@
   --syntax-local-var-color: #ffffff;
   --syntax-class-name-color: #e5c07b;
   --syntax-prop-def-color: #e06c75;
-  --syntax-prop-name-color: var(--sc-sockets-gc-text);
+  --syntax-prop-name-color: var(--sc-sockets-code-text);
   --syntax-boolean-color: #d19a66;
   --syntax-number-color: #e5c07b;
   --syntax-string-color: #98c379;
   --syntax-regexp-color: #56b6c2;
   --syntax-invalid-color: #ff6b6b;
-  --syntax-angle-bracket-color: var(--sc-sockets-gc-text);
+  --syntax-angle-bracket-color: var(--sc-sockets-code-text);
   --syntax-tag-color: var(--syntax-class-name-color);
   --syntax-attr-name-color: var(--syntax-prop-def-color);
   --syntax-attr-value-color: var(--syntax-string-color);
   --syntax-meta-color: var(--syntax-tag-color);
-  caret-color: var(--sc-sockets-gc-text);
-  color: var(--sc-sockets-gc-text);
+  caret-color: var(--sc-sockets-code-text);
+  color: var(--sc-sockets-code-text);
   flex: 1 1 auto;
   min-height: 12rem;
   margin: 12px 14px 0;
@@ -1547,12 +1520,45 @@
 /* A selection dark enough for 4.5:1 text cannot also stand 3:1 apart from the panel: its fill stays dark
    (--color-text-selection-bg) and an info-blue edge (about 4:1 against the panel) marks it. */
 .sc-sockets-gem-macro code-mirror .cm-selectionLayer .cm-selectionBackground {
-  box-shadow: inset 0 0 0 1px var(--sc-sockets-gc-info);
+  box-shadow: inset 0 0 0 1px var(--sc-sockets-code-edge);
 }
 
 .sc-sockets-gem-macro code-mirror:focus-within {
   border-color: var(--sc-sockets-gc-accent);
   box-shadow: 0 0 0 1px var(--sc-sockets-gc-accent);
+}
+
+/* A player reads the macro: the same dark panel, as a readonly textarea (focusable, selectable, read aloud). */
+.sc-sockets-gem-macro__readonly {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 14px 0;
+  color: var(--sc-sockets-gc-text-dim);
+  font-size: 12px;
+}
+
+.sc-sockets-gem-macro textarea.sc-sockets-gem-macro__code {
+  flex: 1 1 auto;
+  min-height: 12rem;
+  margin: 8px 14px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--sc-sockets-gc-border);
+  border-radius: 6px;
+  background: var(--sc-sockets-gc-code-bg);
+  /* The code panel's fixed text colour (it is dark in every theme). */
+  color: #e6e8ea;
+  font-family: var(--font-monospace, "JetBrains Mono", ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre;
+  resize: none;
+  color-scheme: dark;
+}
+
+.sc-sockets-gem-macro textarea.sc-sockets-gem-macro__code:focus-visible {
+  outline: 2px solid var(--sc-sockets-gc-accent);
+  outline-offset: 1px;
 }
 
 .sc-sockets-gem-macro__variables {

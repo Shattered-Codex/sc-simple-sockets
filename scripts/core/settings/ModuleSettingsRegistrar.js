@@ -5,6 +5,7 @@ import { DamageRollLayoutAdapterRegistry } from "../ui/damage-roll-layout/Damage
 import { TidyIntegration } from "../integration/TidyIntegration.js";
 import { GemCheckService } from "../services/GemCheckService.js";
 import { GemConcealmentService } from "../../domain/gems/GemConcealmentService.js";
+import { UiThemeService } from "../ui/UiThemeService.js";
 
 /**
  * Registers all game settings and menus for the module.
@@ -41,6 +42,7 @@ export class ModuleSettingsRegistrar {
     this.#registerGemFormulaLayoutSettings();
     this.#registerGemBadgesFavoritesSetting();
     this.#registerSocketTabLayoutSetting();
+    this.#registerUiThemeSetting();
     this.#registerEnableSocketTabForAllItems();
     this.#registerLootSubtypeDataSettings();
     this.#registerSupportCardSettings();
@@ -439,6 +441,19 @@ export class ModuleSettingsRegistrar {
         () => ModuleSettings.refreshOpenSheets({ item: true, actor: false }),
         150
       )
+    });
+  }
+
+  #registerUiThemeSetting() {
+    game.settings.register(Constants.MODULE_ID, ModuleSettings.SETTING_UI_THEME, {
+      name: Constants.localize("SCSockets.Settings.UiTheme.Name", "Window theme"),
+      hint: Constants.localize("SCSockets.Settings.UiTheme.Hint", "The look of this module's windows, for everyone in the world."),
+      scope: "world",
+      config: false,
+      type: String,
+      choices: Object.fromEntries(ModuleSettings.getUiThemeChoices().map((choice) => [choice.value, choice.label])),
+      default: ModuleSettings.UI_THEME_DEFAULT,
+      onChange: (value) => UiThemeService.apply(value)
     });
   }
 

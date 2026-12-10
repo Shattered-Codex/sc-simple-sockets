@@ -1127,6 +1127,45 @@
         "Name": "Mostrar badges de gemas nos Favoritos",
         "Hint": "Se habilitado, itens com gemas encaixadas também mostram os badges das gemas na seção de Favoritos da ficha de personagem."
       },
+      "UiTheme": {
+        "Name": "Tema das janelas",
+        "Hint": "Cores das janelas e diálogos deste módulo para toda a mesa. A janela mostra o tema escolhido na hora; ele vale para as outras janelas e para os jogadores depois de salvar. O Padrão do Foundry usa o visual do próprio Foundry.",
+        "Scope": "Mesa toda",
+        "NotSaved": "O tema das janelas não foi salvo. Outro módulo pode ter bloqueado a alteração.",
+        "Groups": {
+          "foundry": "Foundry",
+          "dark": "Escuros",
+          "light": "Claros",
+          "contrast": "Alto contraste"
+        },
+        "Choices": {
+          "foundry": "Padrão do Foundry",
+          "verdant": "SC Verdant",
+          "obsidian": "Obsidiana",
+          "ruby": "Rubi",
+          "sapphire": "Safira",
+          "amethyst": "Ametista",
+          "amber": "Âmbar",
+          "aquamarine": "Água-marinha",
+          "forge": "Forja",
+          "penumbra": "Penumbra",
+          "fey": "Crepúsculo Feérico",
+          "parchment": "Pergaminho",
+          "moonstone": "Pedra-da-lua",
+          "rosequartz": "Quartzo-rosa",
+          "celestial": "Celeste",
+          "jade": "Jade",
+          "hc-dark": "Alto contraste, escuro",
+          "hc-light": "Alto contraste, claro"
+        },
+        "Sample": {
+          "Title": "Remover gema",
+          "Chip": "Fogo",
+          "Danger": "Rachada",
+          "No": "Não",
+          "Yes": "Sim, remover"
+        }
+      },
       "SocketTabLayout": {
         "Name": "Layout da aba de soquetes",
         "Hint": "Escolha como a aba de soquetes será exibida.",
@@ -1184,7 +1223,7 @@
           "Checks": "Testes de gema",
           "ChecksHint": "Opcionalmente, exija uma rolagem para encaixar ou retirar uma gema e decida o que uma falha causa.",
           "Display": "Exibição",
-          "DisplayHint": "Ajuste como o dano de gemas e a aba de soquetes aparecem na interface.",
+          "DisplayHint": "Escolha o tema das janelas do módulo e ajuste como o dano das gemas e a aba de soquetes aparecem na interface.",
           "Subtypes": "Subtipos de gema",
           "SubtypesHint": "Selecione quais subtipos de saque contam como gemas e gerencie subtipos personalizados. Novos subtipos personalizados aparecem na seleção acima assim que são adicionados.",
           "Advanced": "Avançado",

@@ -4,49 +4,88 @@
    in the Shattered Codex "verdant" theme.
    ========================================================= */
 
+/* UI themes (setting "uiTheme"): Foundry's own colours by default, and the --sct-* tokens of
+   css/sc-themes.css when an SC theme is on <body>. The gate is a :where(), so the window chrome
+   keeps its specificity and order. */
+
+/* Foundry default (no SC theme). */
 .socket-slot-config-app {
-  /* --- Verdant accent --- */
-  --slotcfg-accent: #1fa971;
-  --slotcfg-accent-soft: rgba(31, 169, 113, 0.13);
-  --slotcfg-accent-dim: #14573e;
-  --slotcfg-text-on-acc: #06231a;
+  --slotcfg-accent: var(--color-warm-1);
+  --slotcfg-accent-soft: color-mix(in srgb, var(--slotcfg-accent) 13%, transparent);
+  --slotcfg-accent-dim: var(--color-warm-3);
+  --slotcfg-text-on-acc: var(--color-cool-5);
 
   /* --- Surfaces --- */
-  --slotcfg-bg: #15181a;
-  --slotcfg-bg-1: #1b1f22;
-  --slotcfg-bg-2: #232830;
-  --slotcfg-bg-3: #2c333b;
-  --slotcfg-bg-hover: #2f3741;
+  --slotcfg-bg: transparent;
+  --slotcfg-bg-1: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  --slotcfg-bg-2: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+  --slotcfg-bg-3: color-mix(in srgb, var(--color-text-primary) 11%, transparent);
+  --slotcfg-bg-hover: color-mix(in srgb, var(--color-text-primary) 14%, transparent);
 
   /* --- Borders --- */
-  --slotcfg-border: #2e353d;
-  --slotcfg-border-soft: #232a32;
-  --slotcfg-border-strong: #4a5560;
+  --slotcfg-border: var(--color-border);
+  --slotcfg-border-soft: color-mix(in srgb, var(--color-border) 60%, transparent);
+  --slotcfg-border-strong: color-mix(in srgb, var(--color-text-primary) 45%, transparent);
 
   /* --- Text --- */
-  --slotcfg-text: #e6e8ea;
-  --slotcfg-text-dim: #9aa3ad;
-  --slotcfg-text-mute: #6b7480;
+  --slotcfg-text: var(--color-text-primary);
+  --slotcfg-text-dim: var(--color-text-secondary);
+  --slotcfg-text-mute: var(--color-text-subtle);
 
   /* --- Status --- */
-  --slotcfg-danger: #c94f4f;
-  --slotcfg-danger-soft: rgba(201, 79, 79, 0.13);
-  --slotcfg-warn: #d09b3c;
-  --slotcfg-warn-soft: rgba(208, 155, 60, 0.13);
+  --slotcfg-danger: color-mix(in srgb, var(--color-level-error) 50%, white);
+  --slotcfg-danger-soft: color-mix(in srgb, var(--slotcfg-danger) 13%, transparent);
+  --slotcfg-warn: var(--color-level-warning);
+  --slotcfg-warn-soft: color-mix(in srgb, var(--slotcfg-warn) 13%, transparent);
 
   /* --- Shape & type --- */
   --slotcfg-radius-sm: 4px;
   --slotcfg-radius: 6px;
   --slotcfg-radius-lg: 10px;
-  --slotcfg-font-display: "Cinzel", "Modesto Condensed", "Signika", serif;
+  --slotcfg-font-display: var(--font-primary);
   --slotcfg-font-body: var(--font-primary, "Signika", sans-serif);
   --slotcfg-font-mono: var(--font-monospace, "JetBrains Mono", "Consolas", monospace);
   --slotcfg-control-h: 30px;
   --slotcfg-control-h-sm: 26px;
 }
 
-/* === Window chrome ======================================= */
-.socket-slot-config-app.application {
+/* Foundry's light theme. Its warm-1 and its level colours are made for dark grounds (and for
+   white text on the notification bars): on parchment they fall under 4.5:1 as text. Here the accent
+   is the darker warm-3 with warm-1 as its hover, and the level colours are darkened to 4.5:1. */
+.socket-slot-config-app:where(.theme-light, .theme-light :not(.theme-dark)) {
+  --slotcfg-accent: var(--color-warm-3);
+  --slotcfg-accent-dim: var(--color-warm-1);
+  --slotcfg-text-on-acc: var(--color-light-1);
+  --slotcfg-danger: color-mix(in srgb, var(--color-level-error) 70%, black);
+  --slotcfg-warn: color-mix(in srgb, var(--color-level-warning) 40%, black);
+}
+
+/* An SC theme: its tokens (same specificity as the blocks above, and later, so it wins). */
+/* Each token falls back to SC Verdant: should css/sc-themes.css be missing (a world not relaunched
+   since the module gained it, or a failed load), these windows stay Verdant, never transparent. */
+.socket-slot-config-app:where(body[data-sc-sockets-theme] *) {
+  --slotcfg-accent: var(--sct-accent, #1fa971);
+  --slotcfg-accent-dim: var(--sct-accent-dim, #14573e);
+  --slotcfg-text-on-acc: var(--sct-text-on-acc, #06231a);
+  --slotcfg-bg: var(--sct-bg, #15181a);
+  --slotcfg-bg-1: var(--sct-bg-1, #1b1f22);
+  --slotcfg-bg-2: var(--sct-bg-2, #232830);
+  --slotcfg-bg-3: var(--sct-bg-3, #2c333b);
+  --slotcfg-bg-hover: var(--sct-bg-hover, #2f3741);
+  --slotcfg-border: var(--sct-border, #2e353d);
+  --slotcfg-border-soft: var(--sct-border-soft, #232a32);
+  --slotcfg-border-strong: var(--sct-border-strong, #606b76);
+  --slotcfg-text: var(--sct-text, #e6e8ea);
+  --slotcfg-text-dim: var(--sct-text-dim, #9aa3ad);
+  --slotcfg-text-mute: var(--sct-text-mute, #87909c);
+  --slotcfg-danger: var(--sct-danger, #e26b60);
+  --slotcfg-warn: var(--sct-warn, #d09b3c);
+  --slotcfg-font-display: "Cinzel", "Modesto Condensed", "Signika", serif;
+  color-scheme: var(--sct-scheme, dark);
+}
+
+/* === Window chrome (SC themes only) ======================================= */
+.socket-slot-config-app:where(body[data-sc-sockets-theme] *).application {
   background: var(--slotcfg-bg);
   border: 1px solid var(--slotcfg-border);
   border-radius: var(--slotcfg-radius-lg);
@@ -54,14 +93,14 @@
   overflow: hidden;
 }
 
-.socket-slot-config-app .window-header {
+.socket-slot-config-app:where(body[data-sc-sockets-theme] *) .window-header {
   background: var(--slotcfg-bg-1);
   border-top: 2px solid var(--slotcfg-accent);
   border-bottom: 1px solid var(--slotcfg-border);
   color: var(--slotcfg-text);
 }
 
-.socket-slot-config-app .window-header .window-title {
+.socket-slot-config-app:where(body[data-sc-sockets-theme] *) .window-header .window-title {
   font-family: var(--slotcfg-font-display);
   font-weight: 600;
   font-size: 0.85rem;
@@ -69,7 +108,7 @@
   color: var(--slotcfg-text);
 }
 
-.socket-slot-config-app .window-header i.fa-pen-to-square {
+.socket-slot-config-app:where(body[data-sc-sockets-theme] *) .window-header i.fa-pen-to-square {
   color: var(--slotcfg-accent);
 }
 
@@ -426,7 +465,7 @@
   width: 100%;
   padding: 0 10px;
   background: var(--slotcfg-bg-3);
-  border: 1px solid var(--slotcfg-border);
+  border: 1px solid var(--slotcfg-border-strong);
   border-radius: var(--slotcfg-radius);
   color: var(--slotcfg-text);
   font-family: var(--slotcfg-font-body);
@@ -458,8 +497,9 @@
   cursor: not-allowed;
 }
 
+/* Placeholders sit on bg-3 fields: text-dim keeps them at 4.5:1. */
 .socket-slot-config-app input.slotcfg-input::placeholder {
-  color: var(--slotcfg-text-mute);
+  color: var(--slotcfg-text-dim);
 }
 
 /* === Buttons ============================================== */
@@ -647,7 +687,7 @@
   min-width: 0;
   padding: 0 10px;
   background: var(--slotcfg-bg-3);
-  border: 1px solid var(--slotcfg-border);
+  border: 1px solid var(--slotcfg-border-strong);
   border-radius: var(--slotcfg-radius);
   color: var(--slotcfg-text);
   font-family: var(--slotcfg-font-mono);
@@ -767,7 +807,7 @@
   flex: 0 0 auto;
   padding: 2px;
   background: var(--slotcfg-bg-3);
-  border: 1px solid var(--slotcfg-border);
+  border: 1px solid var(--slotcfg-border-strong);
   border-radius: var(--slotcfg-radius);
   cursor: pointer;
 }
@@ -923,7 +963,7 @@
   align-items: center;
   height: var(--slotcfg-control-h-sm);
   background: var(--slotcfg-bg-3);
-  border: 1px solid var(--slotcfg-border);
+  border: 1px solid var(--slotcfg-border-strong);
   border-radius: var(--slotcfg-radius);
   overflow: hidden;
 }
@@ -1347,7 +1387,7 @@
 .socket-slot-config-app prose-mirror.slotcfg-description-editor {
   flex: 1 1 auto;
   min-height: 12rem;
-  border: 1px solid var(--slotcfg-border);
+  border: 1px solid var(--slotcfg-border-strong);
   border-radius: var(--slotcfg-radius);
   background: var(--slotcfg-bg-1);
   overflow: hidden;
@@ -1398,7 +1438,7 @@
   display: block;
   flex: 1 1 auto;
   min-height: 12rem;
-  border: 1px solid var(--slotcfg-border);
+  border: 1px solid var(--slotcfg-border-strong);
   border-radius: var(--slotcfg-radius);
   background: var(--slotcfg-bg);
   overflow: hidden;
@@ -1441,7 +1481,7 @@
   resize: vertical;
   line-height: 1.45;
   background: var(--slotcfg-bg);
-  border: 1px solid var(--slotcfg-border);
+  border: 1px solid var(--slotcfg-border-strong);
   border-radius: var(--slotcfg-radius);
   color: var(--slotcfg-text-dim);
 }

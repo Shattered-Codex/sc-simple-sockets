@@ -267,6 +267,50 @@
 
         <div class="sc-config__rows">
           {{#each display.fields}}
+            {{#if this.isThemePicker}}
+            {{!-- Theme of the module's windows (world, GM). The window previews the chosen option
+                  before Save with CSS only (css/sc-themes.css, :has on the checked option); the
+                  saved one is rendered selected, so it stays the option's defaultSelected. --}}
+            <div class="sc-config-row sc-config-row--theme">
+              <label class="sc-config-row__copy" for="{{@root.formId}}-uiTheme">
+                <span class="sc-config-row__name">
+                  {{this.label}}
+                  <span class="sc-config-pill sc-config-theme-scope">{{localize "SCSockets.Settings.UiTheme.Scope"}}</span>
+                </span>
+                <span class="sc-config-row__hint" id="{{@root.formId}}-uiTheme-hint">{{this.hint}}</span>
+              </label>
+              <span class="sc-config-row__control">
+                <span class="sc-select-wrap">
+                  <select
+                    id="{{@root.formId}}-uiTheme"
+                    name="{{this.key}}"
+                    class="sc-select"
+                    aria-describedby="{{@root.formId}}-uiTheme-hint"
+                    data-default-value="{{this.defaultValue}}"
+                  >
+                    {{#each this.groups}}
+                      <optgroup label="{{this.label}}">
+                        {{#each this.options}}
+                          <option value="{{this.value}}" {{#if this.checked}}selected{{/if}}>{{this.label}}</option>
+                        {{/each}}
+                      </optgroup>
+                    {{/each}}
+                  </select>
+                  <i class="fas fa-chevron-down sc-select-chev" aria-hidden="true"></i>
+                </span>
+              </span>
+              {{!-- A small sample in the chosen theme: the look of a dialog of the module. Decorative. --}}
+              <span class="sc-config-theme-sample" aria-hidden="true">
+                <span class="sc-config-theme-sample__title"><i class="fas fa-gem"></i>{{localize "SCSockets.Settings.UiTheme.Sample.Title"}}</span>
+                <span class="sc-config-theme-sample__chip">{{localize "SCSockets.Settings.UiTheme.Sample.Chip"}}</span>
+                <span class="sc-config-theme-sample__chip sc-config-theme-sample__chip--danger">{{localize "SCSockets.Settings.UiTheme.Sample.Danger"}}</span>
+                <span class="sc-config-theme-sample__buttons">
+                  <span class="sc-config-theme-sample__button">{{localize "SCSockets.Settings.UiTheme.Sample.No"}}</span>
+                  <span class="sc-config-theme-sample__button sc-config-theme-sample__button--primary">{{localize "SCSockets.Settings.UiTheme.Sample.Yes"}}</span>
+                </span>
+              </span>
+            </div>
+            {{else}}
             <label class="sc-config-row">
               <span class="sc-config-row__copy">
                 <span class="sc-config-row__name">{{this.name}}</span>
@@ -318,6 +362,7 @@
                 <span class="sc-config-row__description" data-select-description>{{this.selectedDescription}}</span>
               {{/if}}
             </label>
+            {{/if}}
           {{/each}}
         </div>
       </section>

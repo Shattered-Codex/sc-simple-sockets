@@ -61,6 +61,8 @@ export class SocketsConfigApp extends BaseApplication {
    * stored settings and `savedValue`, which that Save has not updated yet.
    */
   #pendingLimits = null;
+  /** The theme the last Save read, while it waits or writes (`{ value }`), as for the limits. */
+  #pendingTheme = null;
 
   static DEFAULT_OPTIONS = foundry.utils.mergeObject(
     foundry.utils.deepClone(super.DEFAULT_OPTIONS ?? {}),
@@ -142,8 +144,11 @@ export class SocketsConfigApp extends BaseApplication {
     const values = this.#readSave();
     this.#pendingLimits = { typeLimits: values.typeLimits, subtypeLimits: values.subtypeLimits, texts: new Map(values.limitFields) };
     const pending = this.#pendingLimits;
+    this.#pendingTheme = { value: values.behavior.uiTheme };
+    const pendingTheme = this.#pendingTheme;
     const save = this.#saves.then(() => this.#writeSave(values)).finally(() => {
       if (this.#pendingLimits === pending) this.#pendingLimits = null;
+      if (this.#pendingTheme === pendingTheme) this.#pendingTheme = null;
     });
     this.#saves = save.catch(() => {});
     await save;
@@ -969,6 +974,45 @@ export class SocketsConfigApp extends BaseApplication {
     ];
   }
 
+  #themeOptions() {
+    return Array.from(this.#root?.querySelector?.(`select[name="${ModuleSettings.SETTING_UI_THEME}"]`)?.options ?? []);
+  }
+
+  /**
+   * Whether the selected theme is another than the one the window showed as
+   * saved (`defaultSelected`), or than the one a Save on its way read: that
+   * Save may write another theme, or fail (as for the limits).
+   */
+  #themeChanged() {
+    const options = this.#themeOptions();
+    if (options.some((option) => option.selected !== option.defaultSelected)) return true;
+    const selected = options.find((option) => option.selected);
+    return Boolean(this.#pendingTheme && selected && selected.value !== this.#pendingTheme.value);
+  }
+
+  /** The theme picker (one select with option groups; the template draws it, the CSS previews the selected option). */
+  static #buildThemePicker(uiTheme) {
+    const labels = new Map(ModuleSettings.getUiThemeChoices().map((choice) => [choice.value, choice.label]));
+    const groupLabels = { foundry: "Foundry", dark: "Dark", light: "Light", contrast: "High contrast" };
+    return {
+      key: ModuleSettings.SETTING_UI_THEME,
+      name: ModuleSettings.SETTING_UI_THEME,
+      isThemePicker: true,
+      value: uiTheme,
+      defaultValue: ModuleSettings.UI_THEME_DEFAULT,
+      label: Constants.localize("SCSockets.Settings.UiTheme.Name", "Window theme"),
+      hint: Constants.localize(
+        "SCSockets.Settings.UiTheme.Hint",
+        "The look of this module's windows, for everyone in the world. The choice is previewed here; Save applies it."
+      ),
+      groups: ModuleSettings.UI_THEME_GROUPS.map((group) => ({
+        id: group.id,
+        label: Constants.localize(`SCSockets.Settings.UiTheme.Groups.${group.id}`, groupLabels[group.id] ?? group.id),
+        options: group.themes.map((value) => ({ value, label: labels.get(value) ?? value, checked: value === uiTheme }))
+      }))
+    };
+  }
+
   #buildDisplayFields() {
     const gemRollLayoutMode = ModuleSettings.getGemRollLayoutMode();
     const gemRollLayoutChoices = ModuleSettings.getGemRollLayoutChoices().map((choice) => ({
@@ -985,7 +1029,10 @@ export class SocketsConfigApp extends BaseApplication {
     const gemFormulaLayoutChoice = gemFormulaLayoutChoices.find((choice) => choice.selected)
       ?? gemFormulaLayoutChoices[0];
 
+    const uiTheme = ModuleSettings.getUiTheme();
     return [
+      // The world's theme is the GM's choice only (a user with delegated settings permission does not get it).
+      ...(game.user?.isGM ? [SocketsConfigApp.#buildThemePicker(uiTheme)] : []),
       {
         key: ModuleSettings.SETTING_ENABLE_SOCKET_TAB_FOR_ALL_ITEMS,
         name: Constants.localize(
@@ -1634,9 +1681,14 @@ export class SocketsConfigApp extends BaseApplication {
       ModuleSettings.INSERTION_FAILURE_KEEP
     );
 
+    // The theme select: the world's theme while the window has none.
+    const uiThemeField = field(ModuleSettings.SETTING_UI_THEME);
+    const uiTheme = uiThemeField ? ModuleSettings.normalizeUiTheme(uiThemeField.value) : ModuleSettings.getUiTheme();
+
     return {
       permissions,
       maxSockets,
+      uiTheme,
       deleteOnRemoval: checkboxValue(ModuleSettings.SETTING_DELETE_ON_REMOVE, false),
       concealUnidentified: checkboxValue(ModuleSettings.SETTING_CONCEAL_UNIDENTIFIED, true),
       removalCheck,
@@ -1673,6 +1725,8 @@ export class SocketsConfigApp extends BaseApplication {
       selectedTypes: this.#collectSelectedTypes(),
       ...this.#collectTypeLimits(),
       limitEdits: this.#collectLimitEdits(),
+      themeOptions: this.#themeOptions(),
+      themeChanged: this.#themeChanged(),
       limitFields: this.#readLimitFields(),
       behavior: this.#collectBehaviorValues(),
       maxSocketsText: this.#maxSocketsField()?.value ?? "",
@@ -1687,7 +1741,7 @@ export class SocketsConfigApp extends BaseApplication {
    * this window still shows the form that was read (not closed, not rendered again).
    */
   async #writeSave({
-    root, written, custom, selectedSubtypes, selectedTypes, limitEdits, limitFields,
+    root, written, custom, selectedSubtypes, selectedTypes, limitEdits, limitFields, themeOptions, themeChanged,
     behavior, maxSocketsText, gemEventsVisibility, gemEventScriptMode, scriptModeSelect
   }) {
     const shown = () => Boolean(root) && this.#root === root;
@@ -1738,6 +1792,19 @@ export class SocketsConfigApp extends BaseApplication {
       behavior.gemBadgesFavorites
     );
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_SOCKET_TAB_LAYOUT, behavior.socketTabLayout);
+    // The theme only when this window changed it (saving other settings never
+    // brings back a theme another GM chose meanwhile), and only by a GM.
+    // Read back: a hook may cancel the write without an error.
+    let themeNotSaved = false;
+    if (themeChanged && game.user?.isGM) {
+      await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_UI_THEME, behavior.uiTheme);
+      themeNotSaved = ModuleSettings.getUiTheme() !== behavior.uiTheme;
+      if (themeNotSaved) {
+        ui.notifications?.warn?.(Constants.localize("SCSockets.Settings.UiTheme.NotSaved", "The window theme was not saved."));
+      } else if (shown()) {
+        for (const option of themeOptions) option.defaultSelected = option.value === behavior.uiTheme;
+      }
+    }
     await game.settings.set(
       Constants.MODULE_ID,
       ModuleSettings.SETTING_ENABLE_SOCKET_TAB_FOR_ALL_ITEMS,
@@ -1751,14 +1818,18 @@ export class SocketsConfigApp extends BaseApplication {
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_DEBUG_TRACE, behavior.debugTrace);
 
     if (shown()) {
-      this.#baselines = written;
+      // A theme that was not stored keeps Display marked as unsaved.
+      this.#baselines = themeNotSaved ? { ...written, [TAB_DISPLAY]: null } : written;
       this.#saved = true;
       this.#refreshDirtyUI();
     }
 
-    ui.notifications.info(
-      Constants.localize("SCSockets.Settings.ConfigMenu.SavedNotification", "Simple Sockets settings saved.")
-    );
+    // Not "saved" when the theme was not: its warning stands alone.
+    if (!themeNotSaved) {
+      ui.notifications.info(
+        Constants.localize("SCSockets.Settings.ConfigMenu.SavedNotification", "Simple Sockets settings saved.")
+      );
+    }
   }
 
   /**
@@ -1867,6 +1938,7 @@ export class SocketsConfigApp extends BaseApplication {
       case TAB_DISPLAY: {
         const behavior = this.#collectBehaviorValues();
         return JSON.stringify([
+          behavior.uiTheme,
           behavior.enableSocketTabForAllItems,
           behavior.socketTabLayout,
           behavior.gemRollLayout,

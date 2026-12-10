@@ -1127,6 +1127,45 @@
         "Name": "Show gem badges in Favorites",
         "Hint": "If enabled, items with socketed gems also show their gem badges in the Favorites section of the character sheet."
       },
+      "UiTheme": {
+        "Name": "Window theme",
+        "Hint": "Colours of this module's windows and dialogs for everyone at the table. The window shows the chosen theme right away; it applies to the other windows and to the players after you save. Foundry default uses Foundry's own look.",
+        "Scope": "Whole table",
+        "NotSaved": "The window theme was not saved. Another module may have blocked the change.",
+        "Groups": {
+          "foundry": "Foundry",
+          "dark": "Dark",
+          "light": "Light",
+          "contrast": "High contrast"
+        },
+        "Choices": {
+          "foundry": "Foundry default",
+          "verdant": "SC Verdant",
+          "obsidian": "Obsidian",
+          "ruby": "Ruby",
+          "sapphire": "Sapphire",
+          "amethyst": "Amethyst",
+          "amber": "Amber",
+          "aquamarine": "Aquamarine",
+          "forge": "Forge",
+          "penumbra": "Penumbra",
+          "fey": "Fey Twilight",
+          "parchment": "Parchment",
+          "moonstone": "Moonstone",
+          "rosequartz": "Rose Quartz",
+          "celestial": "Celestial",
+          "jade": "Jade",
+          "hc-dark": "High contrast, dark",
+          "hc-light": "High contrast, light"
+        },
+        "Sample": {
+          "Title": "Remove gem",
+          "Chip": "Fire",
+          "Danger": "Cracked",
+          "No": "No",
+          "Yes": "Yes, remove"
+        }
+      },
       "SocketTabLayout": {
         "Name": "Socket tab layout",
         "Hint": "Choose how the sockets tab is displayed.",
@@ -1184,7 +1223,7 @@
           "Checks": "Gem checks",
           "ChecksHint": "Optionally require a roll to socket a gem or to take one out, and decide what a failure does.",
           "Display": "Display",
-          "DisplayHint": "Adjust how gem damage and the socket tab are presented in the UI.",
+          "DisplayHint": "Choose the theme of the module's windows and adjust how gem damage and the socket tab are presented in the UI.",
           "Subtypes": "Gem subtypes",
           "SubtypesHint": "Select which loot subtypes count as gems and manage custom subtypes. New custom subtypes appear in the selection above as soon as they are added.",
           "Advanced": "Advanced",

@@ -1,59 +1,103 @@
 /* =========================================================
    SC – Simple Sockets · unified configuration window
-   Shattered Codex design system — theme: verdant.
-   Tokens mirror styles.css from the design guide project;
-   everything is scoped under .sc-config-theme so other
-   modules (and core Foundry) are unaffected.
+   Shattered Codex design system. Everything is scoped under
+   .sc-config-theme so other modules (and core Foundry) are
+   unaffected.
+
+   UI themes (setting "uiTheme"): the --sc-* tokens below take
+   Foundry's own colours by default, and the --sct-* tokens of
+   css/sc-themes.css when an SC theme is on. This window follows
+   the theme chosen in its own select, before Save (a preview,
+   with no script); without the select it follows the saved
+   theme on <body>. The gate is a :where(), so the window chrome
+   keeps its specificity and order.
    ========================================================= */
 
+/* Foundry default (no SC theme): Foundry's own colours, light or dark. */
 .sc-config-theme {
-  /* --- Theme: Verdant --------------------------------------- */
-  --sc-accent:        #1fa971;
-  --sc-accent-soft:   #1fa97122;
-  --sc-accent-dim:    #14573e;
+  --sc-accent:        var(--color-warm-1);
+  --sc-accent-soft:   color-mix(in srgb, var(--sc-accent) 13.33%, transparent);
+  --sc-accent-dim:    var(--color-warm-3);
 
-  /* --- Surfaces --------------------------------------------- */
-  --sc-bg:            #15181a;
-  --sc-bg-1:          #1b1f22;
-  --sc-bg-2:          #232830;
-  --sc-bg-3:          #2c333b;
-  --sc-bg-hover:      #2f3741;
+  --sc-bg:            transparent;
+  --sc-bg-1:          color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  --sc-bg-2:          color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+  --sc-bg-3:          color-mix(in srgb, var(--color-text-primary) 11%, transparent);
+  --sc-bg-hover:      color-mix(in srgb, var(--color-text-primary) 14%, transparent);
 
-  /* --- Borders ---------------------------------------------- */
-  --sc-border:        #2e353d;
-  --sc-border-soft:   #232a32;
-  --sc-border-strong: #4a5560;
+  --sc-border:        var(--color-border);
+  --sc-border-soft:   color-mix(in srgb, var(--color-border) 60%, transparent);
+  --sc-border-strong: color-mix(in srgb, var(--color-text-primary) 45%, transparent);
 
-  /* --- Text ------------------------------------------------- */
-  --sc-text:          #e6e8ea;
-  --sc-text-dim:      #9aa3ad;
-  --sc-text-mute:     #6b7480;
-  --sc-text-on-acc:   #06231a;
+  --sc-text:          var(--color-text-primary);
+  --sc-text-dim:      var(--color-text-secondary);
+  --sc-text-mute:     var(--color-text-subtle);
+  --sc-text-on-acc:   var(--color-cool-5);
 
-  /* --- Status ----------------------------------------------- */
-  --sc-danger:        #c94f4f;
-  --sc-warn:          #d09b3c;
-  --sc-warn-soft:     #d09b3c22;
-  --sc-success:       #4ab87a;
-  --sc-success-soft:  #4ab87a22;
-  --sc-info:          #4a8cd1;
-  --sc-info-soft:     #4a8cd122;
+  --sc-danger:        color-mix(in srgb, var(--color-level-error) 50%, white);
+  --sc-warn:          var(--color-level-warning);
+  --sc-warn-soft:     color-mix(in srgb, var(--sc-warn) 13.33%, transparent);
+  --sc-success:       var(--color-level-success);
+  --sc-success-soft:  color-mix(in srgb, var(--sc-success) 13.33%, transparent);
+  --sc-info:          var(--color-level-info);
+  --sc-info-soft:     color-mix(in srgb, var(--sc-info) 13.33%, transparent);
 
-  /* --- Shape / depth / type --------------------------------- */
   --sc-radius-sm:     4px;
   --sc-radius:        6px;
   --sc-radius-lg:     10px;
   --sc-density:       1;
   --sc-shadow-lg:     0 18px 48px rgba(0, 0, 0, 0.55);
   --sc-glow-accent:   0 0 0 1px var(--sc-accent), 0 0 16px var(--sc-accent-soft);
+  --sc-font-display:  var(--font-primary);
+  --sc-font-body:     var(--font-primary);
+  --sc-font-mono:     var(--font-monospace, ui-monospace, monospace);
+}
+
+/* Foundry's light theme. Its warm-1 and its level colours are made for dark grounds (and for
+   white text on the notification bars): on parchment they fall under 4.5:1 as text. Here the accent
+   is the darker warm-3 with warm-1 as its hover, and the level colours are darkened to 4.5:1. */
+.sc-config-theme:where(.theme-light, .theme-light :not(.theme-dark)) {
+  --sc-accent:        var(--color-warm-3);
+  --sc-accent-dim:    var(--color-warm-1);
+  --sc-text-on-acc:   var(--color-light-1);
+  --sc-danger:        color-mix(in srgb, var(--color-level-error) 70%, black);
+  --sc-warn:          color-mix(in srgb, var(--color-level-warning) 40%, black);
+  --sc-success:       color-mix(in srgb, var(--color-level-success) 50%, black);
+  --sc-info:          color-mix(in srgb, var(--color-level-info) 45%, black);
+}
+
+/* An SC theme: its tokens (same specificity as the blocks above, and later, so it wins). */
+/* Each token falls back to SC Verdant: should css/sc-themes.css be missing (a world not relaunched
+   since the module gained it, or a failed load), these windows stay Verdant, never transparent. */
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))) {
+  --sc-accent:        var(--sct-accent, #1fa971);
+  --sc-accent-dim:    var(--sct-accent-dim, #14573e);
+  --sc-bg:            var(--sct-bg, #15181a);
+  --sc-bg-1:          var(--sct-bg-1, #1b1f22);
+  --sc-bg-2:          var(--sct-bg-2, #232830);
+  --sc-bg-3:          var(--sct-bg-3, #2c333b);
+  --sc-bg-hover:      var(--sct-bg-hover, #2f3741);
+  --sc-border:        var(--sct-border, #2e353d);
+  --sc-border-soft:   var(--sct-border-soft, #232a32);
+  --sc-border-strong: var(--sct-border-strong, #606b76);
+  --sc-text:          var(--sct-text, #e6e8ea);
+  --sc-text-dim:      var(--sct-text-dim, #9aa3ad);
+  --sc-text-mute:     var(--sct-text-mute, #87909c);
+  --sc-text-on-acc:   var(--sct-text-on-acc, #06231a);
+  --sc-danger:        var(--sct-danger, #e26b60);
+  --sc-warn:          var(--sct-warn, #d09b3c);
+  --sc-success:       var(--sct-success, #4ab87a);
+  --sc-info:          var(--sct-info, #5893d1);
   --sc-font-display:  "Cinzel", "IM Fell English SC", "Trajan Pro", serif;
   --sc-font-body:     "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --sc-font-mono:     "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+  /* Native controls and scrollbars follow the theme (dark or light), whatever Foundry's theme is. */
+  color-scheme: var(--sct-scheme, dark);
 }
 
-/* === Window chrome ======================================== */
+/* === Window chrome (SC themes only) ====================== */
 
-.sc-config-theme.application {
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application {
   background: var(--sc-bg);
   border: 1px solid var(--sc-border);
   border-radius: var(--sc-radius-lg);
@@ -69,7 +113,7 @@
   min-height: 0;
 }
 
-.sc-config-theme.application .window-header {
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header {
   background: var(--sc-bg-2);
   border-top: 2px solid var(--sc-accent);
   border-bottom: 1px solid var(--sc-border);
@@ -79,15 +123,18 @@
 }
 
 .sc-config-theme .window-content {
-  background: var(--sc-bg);
-  color: var(--sc-text);
   padding: 0;
 }
 
-.sc-config-theme.application .window-header button,
-.sc-config-theme.application .window-header .header-button,
-.sc-config-theme.application .window-header .header-control,
-.sc-config-theme.application .window-header .window-control {
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))) .window-content {
+  background: var(--sc-bg);
+  color: var(--sc-text);
+}
+
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header button,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-button,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-control,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .window-control {
   min-height: 1.8rem;
   width: 1.8rem;
   height: 1.8rem;
@@ -99,18 +146,23 @@
   box-shadow: none;
 }
 
-.sc-config-theme.application .window-header button:hover,
-.sc-config-theme.application .window-header button:focus-visible,
-.sc-config-theme.application .window-header .header-button:hover,
-.sc-config-theme.application .window-header .header-button:focus-visible,
-.sc-config-theme.application .window-header .header-control:hover,
-.sc-config-theme.application .window-header .header-control:focus-visible,
-.sc-config-theme.application .window-header .window-control:hover,
-.sc-config-theme.application .window-header .window-control:focus-visible {
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header button:hover,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header button:focus-visible,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-button:hover,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-button:focus-visible,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-control:hover,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .header-control:focus-visible,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .window-control:hover,
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .window-control:focus-visible {
   border: 0;
   background: var(--sc-bg-hover);
   color: var(--sc-text);
   box-shadow: none;
+}
+
+/* Foundry paints the title in its light-1, made for its dark header: a light theme sets its own. */
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))).application .window-header .window-title {
+  color: var(--sct-header-text, var(--color-light-1));
 }
 
 /* === Shell layout ========================================= */
@@ -347,7 +399,7 @@
   height: calc(32px * var(--sc-density));
   padding: 0 10px;
   background: var(--sc-bg-3);
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--sc-border-strong);
   border-radius: var(--sc-radius);
   color: var(--sc-text);
   font: 13px var(--sc-font-body);
@@ -373,8 +425,9 @@
   box-shadow: var(--sc-glow-accent);
 }
 
+/* Placeholders sit on bg-3 fields: text-dim keeps them at 4.5:1. */
 .sc-config .sc-input::placeholder {
-  color: var(--sc-text-mute);
+  color: var(--sc-text-dim);
 }
 
 .sc-config .sc-select-wrap {
@@ -387,12 +440,19 @@
   height: calc(32px * var(--sc-density));
   padding: 0 30px 0 10px;
   background: var(--sc-bg-3);
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--sc-border-strong);
   border-radius: var(--sc-radius);
   color: var(--sc-text);
   font: 13px var(--sc-font-body);
   appearance: none;
   transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+/* Options and groups take Foundry's --color-select-option-bg, which is near white on its light
+   theme: in an SC theme they take the theme's surface and text, so the list reads on either client. */
+.sc-config-theme:where(:has(select[name="uiTheme"] option:checked:not([value="foundry"])), body[data-sc-sockets-theme] :not(:has(select[name="uiTheme"]))) .sc-config .sc-select :is(option, optgroup) {
+  background: var(--sc-bg-2);
+  color: var(--sc-text);
 }
 
 .sc-config .sc-select:focus {
@@ -436,7 +496,7 @@
   align-items: center;
   justify-content: center;
   background: var(--sc-bg-3);
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--sc-border-strong);
   border-radius: var(--sc-radius-sm);
   color: transparent;
   font-size: 10px;
@@ -601,7 +661,7 @@
 
 /* Inherited values are placeholders: keep them visibly quieter than a set value. */
 .sc-config .sc-config-limits__input::placeholder {
-  color: var(--sc-text-mute);
+  color: var(--sc-text-dim);
   font-style: italic;
   opacity: 1;
 }
@@ -1045,6 +1105,85 @@
     position: absolute;
     transform: translate(12px, -8px);
   }
+}
+
+/* === Window theme (Display tab) =========================== */
+/* The select previews the chosen theme on this window before Save (css/sc-themes.css).
+   The sample shows the parts a dialog of the module adds: title, chips and its two buttons. */
+
+.sc-config-row--theme .sc-select { min-width: 220px; }
+
+.sc-config-theme-scope {
+  margin-inline-start: 6px;
+  padding: 1px 8px;
+  vertical-align: 1px;
+  font-size: 10.5px;
+}
+
+.sc-config-theme-sample {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  background: var(--sc-bg-1);
+  color: var(--sc-text);
+  font-size: 12px;
+}
+
+.sc-config-theme-sample__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--sc-font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.sc-config-theme-sample__title i { color: var(--sc-accent); }
+
+.sc-config-theme-sample__chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--sc-accent-soft);
+  color: var(--sc-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sc-config-theme-sample__chip--danger {
+  border: 1px solid var(--sc-danger);
+  background: transparent;
+  color: var(--sc-danger);
+}
+
+.sc-config-theme-sample__buttons {
+  display: inline-flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.sc-config-theme-sample__button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  background: var(--sc-bg-2);
+  color: var(--sc-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sc-config-theme-sample__button--primary {
+  border-color: var(--sc-accent);
+  background: var(--sc-accent);
+  color: var(--sc-text-on-acc);
 }
 
 /* === Community links strip (Foundry settings sidebar) ===== */

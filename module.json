@@ -42,6 +42,9 @@
     ],
     "styles": [
         {
+            "src": "css/sc-themes.css"
+        },
+        {
             "src": "css/socket-content-visibility.css"
         },
         {

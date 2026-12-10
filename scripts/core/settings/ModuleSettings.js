@@ -101,7 +101,7 @@ export class ModuleSettings {
   static SETTING_GEM_FORMULA_LAYOUT = "gemFormulaLayout";
   static SETTING_GEM_FORMULA_SHOW_IMAGE = "gemFormulaShowImage";
   static SETTING_SOCKET_TAB_LAYOUT = "socketTabLayout";
-
+  /** The module windows' theme (UiThemeService). The default is the look the windows had before themes. */
   static SETTING_UI_THEME = "uiTheme";
   static UI_THEME_DEFAULT = "verdant";
   /** No theme attribute: Foundry's own look. */
@@ -682,6 +682,53 @@ export class ModuleSettings {
       ? value
       : ModuleSettings.SOCKET_TAB_LAYOUT_LIST;
   }
+
+  /** A known theme id, or the default one. */
+  static normalizeUiTheme(value) {
+    const id = String(value ?? "").trim().toLowerCase();
+    return id === ModuleSettings.UI_THEME_FOUNDRY || ModuleSettings.UI_THEMES.includes(id) ? id : ModuleSettings.UI_THEME_DEFAULT;
+  }
+
+  static getUiTheme() {
+    return ModuleSettings.normalizeUiTheme(ModuleSettings.#getRegistered(ModuleSettings.SETTING_UI_THEME, ModuleSettings.UI_THEME_DEFAULT));
+  }
+
+  /** The theme picker's groups, in order: Foundry's own look, then the themes by kind. */
+  static UI_THEME_GROUPS = Object.freeze([
+    Object.freeze({ id: "foundry", themes: Object.freeze(["foundry"]) }),
+    Object.freeze({ id: "dark", themes: Object.freeze(["verdant", "obsidian", "ruby", "sapphire", "amethyst", "amber", "aquamarine", "forge", "penumbra", "fey"]) }),
+    Object.freeze({ id: "light", themes: Object.freeze(["parchment", "moonstone", "rosequartz", "celestial", "jade"]) }),
+    Object.freeze({ id: "contrast", themes: Object.freeze(["hc-dark", "hc-light"]) })
+  ]);
+
+  /** `[{ value, label }]`: the themes, then Foundry's own look. */
+  static getUiThemeChoices() {
+    return [...ModuleSettings.UI_THEMES, ModuleSettings.UI_THEME_FOUNDRY].map((value) => ({
+      value,
+      label: Constants.localize(`SCSockets.Settings.UiTheme.Choices.${value}`, ModuleSettings.#UI_THEME_LABELS[value] ?? value)
+    }));
+  }
+
+  static #UI_THEME_LABELS = Object.freeze({
+    "verdant": "SC Verdant",
+    "obsidian": "Obsidian",
+    "ruby": "Ruby",
+    "sapphire": "Sapphire",
+    "amethyst": "Amethyst",
+    "amber": "Amber",
+    "aquamarine": "Aquamarine",
+    "forge": "Forge",
+    "penumbra": "Penumbra",
+    "fey": "Fey Twilight",
+    "parchment": "Parchment",
+    "moonstone": "Moonstone",
+    "rosequartz": "Rose Quartz",
+    "celestial": "Celestial",
+    "jade": "Jade",
+    "hc-dark": "High contrast dark",
+    "hc-light": "High contrast light",
+    foundry: "Foundry default"
+  });
 
   static shouldUseSocketTabGridLayout() {
     return ModuleSettings.getSocketTabLayout() === ModuleSettings.SOCKET_TAB_LAYOUT_GRID;
