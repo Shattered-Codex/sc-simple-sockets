@@ -251,12 +251,15 @@ export class SelectionController {
     resolveSelection
   } = {}) {
     const message = Constants.localize(messageKey, messageFallback);
-    if (notifications) {
-      ui.notifications?.info?.(message);
-    }
+    // Kept, so it leaves the screen when the selection ends: left there, it
+    // reads as if the target were still armed.
+    const notice = notifications ? ui.notifications?.info?.(message) ?? null : null;
 
-    const root = document.documentElement;
-    const body = document.body;
+    // The page the selection listens on, kept for every listener it adds and
+    // removes (the click swallow may end a moment after the selection).
+    const doc = document;
+    const root = doc.documentElement;
+    const body = doc.body;
     const cursorVariable = CURSOR_VARIABLES[cursorClass] ?? CURSOR_VARIABLES[CURSOR_CLASS];
     let customCursorValue = "";
     if (cursorUrl) {
@@ -270,6 +273,16 @@ export class SelectionController {
     return new Promise((resolve) => {
       let finished = false;
       let clickCleanupTimeout = null;
+      // Whether the gesture that may select (a press) was already released:
+      // the item lookup is async, so the release and its click can come before
+      // the selection finishes.
+      let released = true;
+      // The event type that started the selecting gesture: pointerdown where
+      // Pointer Events exist, otherwise mousedown or touchstart. The events of
+      // another type that follow it belong to the same gesture (compatibility
+      // events); a new one of this type is a new gesture.
+      let gestureType = "pointerdown";
+      const view = doc.defaultView ?? globalThis;
       if (customCursorValue) {
         root?.style?.setProperty?.(cursorVariable, customCursorValue);
         body?.style?.setProperty?.(cursorVariable, customCursorValue);
@@ -286,10 +299,39 @@ export class SelectionController {
         clickCleanupTimeout = null;
       };
 
+      const removeInteractionEnd = () => {
+        doc.removeEventListener("pointerup", onInteractionEnd, true);
+        doc.removeEventListener("pointercancel", onInteractionEnd, true);
+        doc.removeEventListener("mouseup", onInteractionEnd, true);
+        doc.removeEventListener("touchend", onInteractionEnd, true);
+        doc.removeEventListener("touchcancel", onInteractionEnd, true);
+        doc.removeEventListener(gestureType, onNewGesture, true);
+        view?.removeEventListener?.("blur", onNewGesture);
+      };
+
       const removeClickSwallow = () => {
         clearDeferredClickCleanup();
-        document.removeEventListener("click", swallowClick, true);
+        doc.removeEventListener("click", swallowClick, true);
+        removeInteractionEnd();
       };
+
+      /**
+       * The click swallow only takes the click of the gesture that selected:
+       * it ends one task after that gesture's release (the click follows the
+       * release in the same task), however long the button was held, or as
+       * soon as a new gesture starts. A later click of the user always reaches
+       * the page.
+       */
+      const endClickSwallowSoon = () => {
+        clearDeferredClickCleanup();
+        clickCleanupTimeout = setTimeout(() => {
+          clickCleanupTimeout = null;
+          removeClickSwallow();
+        }, 0);
+      };
+
+      // A new gesture after the selection (or the window losing focus): whatever it clicks is the user's.
+      const onNewGesture = () => removeClickSwallow();
 
       const finish = (value, { preserveClickSwallow = false } = {}) => {
         if (finished) return;
@@ -299,18 +341,23 @@ export class SelectionController {
       };
 
       const cleanup = ({ preserveClickSwallow = false } = {}) => {
-        document.removeEventListener("pointerdown", onPointerDown, true);
-        document.removeEventListener("mousedown", onPointerDown, true);
-        document.removeEventListener("touchstart", onTouchStart, true);
-        document.removeEventListener("pointerup", onInteractionEnd, true);
-        document.removeEventListener("mouseup", onInteractionEnd, true);
-        document.removeEventListener("touchend", onInteractionEnd, true);
+        doc.removeEventListener("pointerdown", onPointerDown, true);
+        doc.removeEventListener("mousedown", onPointerDown, true);
+        doc.removeEventListener("touchstart", onTouchStart, true);
         if (!preserveClickSwallow) {
           removeClickSwallow();
+        } else {
+          // Until it ends, a new gesture of the selecting gesture's type, or the
+          // window losing focus, ends it at once.
+          doc.addEventListener(gestureType, onNewGesture, true);
+          view?.addEventListener?.("blur", onNewGesture);
+          // Already released: its click has come (or comes in this task). Held: the release ends it.
+          if (released) endClickSwallowSoon();
         }
-        document.removeEventListener("keydown", onKeyDown, true);
-        const docRoot = document.documentElement;
-        const docBody = document.body;
+        doc.removeEventListener("keydown", onKeyDown, true);
+        if (notice !== null && notice !== undefined) ui.notifications?.remove?.(notice);
+        const docRoot = doc.documentElement;
+        const docBody = doc.body;
         docRoot?.classList.remove(CURSOR_CLASS, EXTRACT_CURSOR_CLASS);
         docBody?.classList.remove(CURSOR_CLASS, EXTRACT_CURSOR_CLASS);
         if (customCursorValue) {
@@ -326,15 +373,8 @@ export class SelectionController {
       };
 
       const onInteractionEnd = () => {
-        if (!finished) {
-          return;
-        }
-
-        clearDeferredClickCleanup();
-        clickCleanupTimeout = setTimeout(() => {
-          clickCleanupTimeout = null;
-          removeClickSwallow();
-        }, 0);
+        released = true;
+        if (finished) endClickSwallowSoon();
       };
 
       const resolveFromEvent = async (event) => {
@@ -345,22 +385,31 @@ export class SelectionController {
         return resolveSelection(target);
       };
 
-      const onPointerDown = async (event) => {
+      // A failure to read the clicked target ends the selection (and its prompt) instead of leaving it armed.
+      const select = async (event) => {
         if (finished) return;
-        const selection = await resolveFromEvent(event);
+        // The first event of a press starts the gesture; the ones of other types that follow are its compatibility events.
+        if (released) gestureType = event.type;
+        released = false;
+        let selection;
+        try {
+          selection = await resolveFromEvent(event);
+        } catch (error) {
+          console.error(`[${Constants.MODULE_ID}] selection failed`, error);
+          finish(null);
+          return;
+        }
         if (selection === null || selection === undefined) return;
         finish(selection, { preserveClickSwallow: true });
       };
 
-      const onTouchStart = async (event) => {
-        if (finished) return;
-        const selection = await resolveFromEvent(event);
-        if (selection === null || selection === undefined) return;
-        finish(selection, { preserveClickSwallow: true });
-      };
+      const onPointerDown = (event) => select(event);
+      const onTouchStart = (event) => select(event);
 
       const swallowClick = (event) => {
         if (event.button !== undefined && event.button !== 0) return;
+        // A keyboard (Enter/Space) or scripted click has no pointer gesture behind it: never the selecting one.
+        if (event.detail === 0) return;
         const target = event.target?.closest?.(selector);
         if (!target) return;
         stopEvent(event);
@@ -369,14 +418,17 @@ export class SelectionController {
         }
       };
 
-      document.addEventListener("pointerdown", onPointerDown, true);
-      document.addEventListener("mousedown", onPointerDown, true);
-      document.addEventListener("touchstart", onTouchStart, true);
-      document.addEventListener("pointerup", onInteractionEnd, true);
-      document.addEventListener("mouseup", onInteractionEnd, true);
-      document.addEventListener("touchend", onInteractionEnd, true);
-      document.addEventListener("click", swallowClick, true);
-      document.addEventListener("keydown", onKeyDown, true);
+      doc.addEventListener("pointerdown", onPointerDown, true);
+      doc.addEventListener("mousedown", onPointerDown, true);
+      doc.addEventListener("touchstart", onTouchStart, true);
+      // Anywhere in the page: a dialog opened by the selection may take the release.
+      doc.addEventListener("pointerup", onInteractionEnd, true);
+      doc.addEventListener("pointercancel", onInteractionEnd, true);
+      doc.addEventListener("mouseup", onInteractionEnd, true);
+      doc.addEventListener("touchend", onInteractionEnd, true);
+      doc.addEventListener("touchcancel", onInteractionEnd, true);
+      doc.addEventListener("click", swallowClick, true);
+      doc.addEventListener("keydown", onKeyDown, true);
     });
   }
 }

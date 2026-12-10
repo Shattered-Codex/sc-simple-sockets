@@ -232,9 +232,9 @@ export class ScMoreActivitiesGemRepairActivityService {
       confirmIcon: breaking ? "fa-solid fa-gem" : "fa-solid fa-screwdriver-wrench",
       multiple: true,
       limit,
-      // Nothing to decide when every broken gem fits in this use. Breaking
-      // is never preselected: it should not happen by confirming a default.
-      selected: !breaking && (limit === null || count <= limit) ? entries.map((entry) => entry.uuid) : [],
+      // Nothing is preselected (the user's choice): the player picks the gems,
+      // whatever the limit, as in the other pickers (Reset, Break).
+      selected: [],
       selectionLabel: (selected, max) => (max === null
         ? Constants.formatCount(`${I18N}.App.Selected`, { count: selected }) ?? `${selected} selected`
         : Constants.formatCount(`${I18N}.App.SelectedOf`, { count: selected, limit: max })
