@@ -1,6 +1,7 @@
 import { Constants } from "../Constants.js";
 import { DamageRollLayoutAdapterRegistry } from "../ui/damage-roll-layout/DamageRollLayoutAdapterRegistry.js";
 import { GemCheckService } from "../services/GemCheckService.js";
+import { normalizeSocketLimit } from "../helpers/socketLimitValue.js";
 
 /**
  * Runtime API for reading and writing module settings.
@@ -34,6 +35,11 @@ export class ModuleSettings {
     removeGem: "removeGemPermission"
   });
   static SETTING_MAX_SOCKETS = "maxSockets";
+  static DEFAULT_MAX_SOCKETS = 6;
+  /** `{ [type]: limit }` overrides of the global limit. A missing type inherits it. */
+  static SETTING_ITEM_TYPE_MAX_SOCKETS = "itemTypeMaxSockets";
+  /** `{ [type]: { [subtype]: limit } }` overrides of the type limit. */
+  static SETTING_ITEM_SUBTYPE_MAX_SOCKETS = "itemSubtypeMaxSockets";
   static SETTING_DELETE_ON_REMOVE = "deleteGemOnRemoval";
   static SETTING_CONCEAL_UNIDENTIFIED = "concealUnidentifiedGems";
   static SETTING_REMOVAL_CHECK_ENABLED = "gemRemovalCheckEnabled";
@@ -86,6 +92,12 @@ export class ModuleSettings {
   static SETTING_GEM_FORMULA_LAYOUT = "gemFormulaLayout";
   static SETTING_GEM_FORMULA_SHOW_IMAGE = "gemFormulaShowImage";
   static SETTING_SOCKET_TAB_LAYOUT = "socketTabLayout";
+
+  static SETTING_UI_THEME = "uiTheme";
+  static UI_THEME_DEFAULT = "verdant";
+  /** No theme attribute: Foundry's own look. */
+  static UI_THEME_FOUNDRY = "foundry";
+  static UI_THEMES = Object.freeze(["verdant", "obsidian", "ruby", "sapphire", "amethyst", "amber", "aquamarine", "forge", "penumbra", "fey", "parchment", "moonstone", "rosequartz", "celestial", "jade", "hc-dark", "hc-light"]);
   static GEM_FORMULA_LAYOUT_CURRENT = "current";
   static GEM_FORMULA_LAYOUT_INLINE = "inline";
   static GEM_FORMULA_LAYOUT_TOOLTIP = "tooltip";
@@ -176,6 +188,40 @@ export class ModuleSettings {
       return Infinity;
     }
     return val < 0 ? Infinity : val;
+  }
+
+  /** @returns {Record<string, number>} Type limits that are set; -1 is unlimited. */
+  static getItemTypeMaxSockets() {
+    return ModuleSettings.#normalizeTypeLimits(
+      ModuleSettings.#getRegistered(ModuleSettings.SETTING_ITEM_TYPE_MAX_SOCKETS, {})
+    );
+  }
+
+  /** @returns {Record<string, Record<string, number>>} Subtype limits that are set, by type. */
+  static getItemSubtypeMaxSockets() {
+    return ModuleSettings.#normalizeSubtypeLimits(
+      ModuleSettings.#getRegistered(ModuleSettings.SETTING_ITEM_SUBTYPE_MAX_SOCKETS, {})
+    );
+  }
+
+  /**
+   * Stores the type limits. Empty or invalid values are dropped, so the type inherits.
+   * @param {Record<string, unknown>} limits
+   */
+  static async setItemTypeMaxSockets(limits = {}) {
+    const cleaned = ModuleSettings.#normalizeTypeLimits(limits);
+    await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_ITEM_TYPE_MAX_SOCKETS, cleaned);
+    return cleaned;
+  }
+
+  /**
+   * Stores the subtype limits. Empty or invalid values are dropped, so the subtype inherits.
+   * @param {Record<string, Record<string, unknown>>} limits
+   */
+  static async setItemSubtypeMaxSockets(limits = {}) {
+    const cleaned = ModuleSettings.#normalizeSubtypeLimits(limits);
+    await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_ITEM_SUBTYPE_MAX_SOCKETS, cleaned);
+    return cleaned;
   }
 
   static shouldDeleteGemOnRemoval() {
@@ -392,6 +438,30 @@ export class ModuleSettings {
     }
 
     return Array.from(options.values())
+      .sort((a, b) => a.label.localeCompare(b.label, game?.i18n?.lang ?? undefined));
+  }
+
+  /**
+   * Subtypes the system defines for an item type (dnd5e `system.type.value`).
+   * @param {string} type
+   * @returns {{ value: string, label: string }[]} Empty when the type has none.
+   */
+  static getAvailableItemSubtypes(type) {
+    const typeKey = String(type ?? "").trim().toLowerCase();
+    let categories = {};
+    try {
+      categories = CONFIG?.Item?.dataModels?.[typeKey]?.itemCategories ?? {};
+    } catch (error) {
+      console.warn(`${Constants.MODULE_ID} | Could not read the subtypes of item type "${typeKey}".`, error);
+    }
+    if (!categories || typeof categories !== "object") return [];
+
+    return Object.entries(categories)
+      .map(([key, source]) => {
+        const value = String(key ?? "").trim();
+        return value ? { value, label: ModuleSettings.#resolveItemTypeLabel(source, value) } : null;
+      })
+      .filter(Boolean)
       .sort((a, b) => a.label.localeCompare(b.label, game?.i18n?.lang ?? undefined));
   }
 
@@ -695,6 +765,35 @@ export class ModuleSettings {
       cleaned.push(normalized);
     }
     return cleaned;
+  }
+
+  static #normalizeTypeLimits(value) {
+    const limits = {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return limits;
+    for (const [type, raw] of Object.entries(value)) {
+      const typeKey = String(type ?? "").trim().toLowerCase();
+      const limit = normalizeSocketLimit(raw);
+      if (typeKey && limit !== null) limits[typeKey] = limit;
+    }
+    return limits;
+  }
+
+  static #normalizeSubtypeLimits(value) {
+    const limits = {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return limits;
+    for (const [type, subtypes] of Object.entries(value)) {
+      const typeKey = String(type ?? "").trim().toLowerCase();
+      if (!typeKey || !subtypes || typeof subtypes !== "object" || Array.isArray(subtypes)) continue;
+      const typeLimits = {};
+      for (const [subtype, raw] of Object.entries(subtypes)) {
+        // Subtype keys keep their case: dnd5e uses keys such as "simpleM".
+        const subtypeKey = String(subtype ?? "").trim();
+        const limit = normalizeSocketLimit(raw);
+        if (subtypeKey && limit !== null) typeLimits[subtypeKey] = limit;
+      }
+      if (Object.keys(typeLimits).length) limits[typeKey] = typeLimits;
+    }
+    return limits;
   }
 
   static #isDisallowedSocketableType(type) {

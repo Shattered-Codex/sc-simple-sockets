@@ -9,6 +9,7 @@ import { SocketSlotConfigService } from "./services/SocketSlotConfigService.js";
 import { buildSocketLayoutContext } from "./helpers/socketLayout.js";
 import { SocketSlotConfigApp } from "./ui/SocketSlotConfigApp.js";
 import { SocketTooltipUI } from "./ui/SocketTooltipUI.js";
+import { SocketLimitOverrideUI } from "./ui/SocketLimitOverrideUI.js";
 import { Compatibility } from "./support/Compatibility.js";
 import { ItemSheetSync } from "./support/ItemSheetSync.js";
 import { DebugTrace } from "./support/DebugTrace.js";
@@ -330,6 +331,11 @@ export class ItemSocketExtension extends SheetExtension {
     if (!root) {
       return;
     }
+
+    // Saving the flag re-renders the sheet, so no manual refresh is needed.
+    SocketLimitOverrideUI.bind(root, {
+      getItem: () => ItemSheetSync.syncSheetDocument(sheet, sheet.item)
+    });
 
     DragHelper.bindDropZones(
       root,

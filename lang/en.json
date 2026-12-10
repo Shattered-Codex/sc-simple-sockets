@@ -18,6 +18,7 @@
       "CannotOpenGem": "Could not open the gem item.",
       "SocketGemChanged": "The socketed gem changed since this sheet was opened. Close it and open the gem again.",
       "MaxReached": "Maximum number of sockets reached.",
+      "MaxReachedLimit": "Maximum number of sockets reached ({max}).",
       "EditPermissionDenied": "You do not have permission to modify sockets on this item.",
       "RemoveGemPermissionDenied": "You do not have permission to remove the gem already in this socket.",
       "GemRequiresSocket": "This gem must be socketed before it can be used.",
@@ -357,11 +358,30 @@
         "SelectHint": "Choose one or more item types.",
         "Save": "Save",
         "Reset": "Reset Defaults",
-        "UnsavedChanges": "You have unsaved changes."
+        "UnsavedChanges": "You have unsaved changes.",
+        "LimitHint": "Max sockets: leave it empty to inherit. A subtype inherits from its item type, and an item type from the default limit above. Use -1 for unlimited. A GM can also set a limit on a single item from its Sockets tab.",
+        "ColumnType": "Item type",
+        "ColumnMax": "Max sockets",
+        "ColumnSource": "Source",
+        "ColumnSubtypes": "Subtypes",
+        "SubtypeCount": "{count} subtypes",
+        "SubtypeCountOne": "{count} subtype",
+        "OwnCount": "{count} own",
+        "OwnCountOne": "{count} own",
+        "Source": {
+          "Own": "Own limit",
+          "Unlimited": "Unlimited",
+          "Default": "Default limit",
+          "FromType": "from {type}"
+        },
+        "MaxAriaLabel": "Max sockets for {label}",
+        "InheritedTooltip": "Inherited: {value} ({source}). Leave empty to keep inheriting.",
+        "Invalid": "Enter a whole number of -1 or more, or leave it empty to inherit.",
+        "ToggleSubtypes": "Subtype limits"
       },
       "MaxSockets": {
-        "Name": "Maximum Number of Sockets per Item",
-        "Hint": "Maximum number of sockets an item can have. Use -1 for unlimited."
+        "Name": "Default limit",
+        "Hint": "How many sockets an item can have when its subtype, its item type and the item itself have no limit of their own. Use -1 for unlimited."
       },
       "DeleteOnRemoval": {
         "Name": "Delete Gem on Removal",
@@ -490,10 +510,6 @@
         "Sections": {
           "Rules": "Socket rules",
           "RulesHint": "Set how many sockets an item can have and what happens to gems in them.",
-          "Permissions": "Permissions",
-          "PermissionsHint": "Choose the minimum role needed to change the sockets of an item.",
-          "Checks": "Gem checks",
-          "ChecksHint": "Optionally require a roll to socket a gem or to take one out, and decide what a failure does.",
           "Display": "Display",
           "DisplayHint": "Adjust how gem damage and the socket tab are presented in the UI."
         }
@@ -505,15 +521,21 @@
         "Title": "Simple Sockets — Configuration",
         "Tabs": {
           "Rules": "Socket rules",
-          "RulesHint": "Control who can edit sockets and how gems behave when attached or removed.",
+          "RulesHint": "Choose what happens to gems, which item types can receive sockets, and how many each can hold.",
+          "Permissions": "Permissions",
+          "PermissionsHint": "Choose the minimum role needed to change the sockets of an item.",
+          "Checks": "Gem checks",
+          "ChecksHint": "Optionally require a roll to socket a gem or to take one out, and decide what a failure does.",
           "Display": "Display",
           "DisplayHint": "Adjust how gem damage and the socket tab are presented in the UI.",
-          "Types": "Item types",
-          "TypesHint": "Choose which item types can receive sockets.",
           "Subtypes": "Gem subtypes",
           "SubtypesHint": "Select which loot subtypes count as gems and manage custom subtypes. New custom subtypes appear in the selection above as soon as they are added.",
           "Advanced": "Advanced",
           "AdvancedHint": "Personal options for this browser: the What's New popup and troubleshooting logs."
+        },
+        "Sections": {
+          "Gems": "Gems",
+          "Limits": "Item types and limits"
         },
         "CustomBadge": "custom",
         "Save": "Save Changes",
@@ -736,7 +758,7 @@
             },
             "IgnoreMaxSockets": {
               "Label": "Ignore socket limit",
-              "Hint": "When enabled, this activity can add a socket even if the item is already at the world socket limit."
+              "Hint": "When enabled, this activity can add a socket even if the item is already at its socket limit (item, subtype, type, or global)."
             },
             "TargetCondition": {
               "Label": "Target item condition",
@@ -1244,6 +1266,16 @@
       "Name": "Unidentified Gem",
       "CannotInspect": "This gem cannot be inspected until it is identified.",
       "Description": "This gem has not been identified."
+    },
+    "SocketLimit": {
+      "Source": {
+        "Item": "This item",
+        "Subtype": "Item subtype",
+        "Type": "Item type",
+        "Global": "Default limit"
+      },
+      "OverrideLabel": "Socket limit for this item",
+      "OverrideTooltip": "Socket limit for this item (GM only). Empty inherits {value} ({source}). Use -1 for unlimited."
     }
   }
 }

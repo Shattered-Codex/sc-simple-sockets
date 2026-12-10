@@ -1,6 +1,8 @@
 import { Constants } from "../Constants.js";
 import { ModuleSettings } from "./ModuleSettings.js";
 import { GemCheckService } from "../services/GemCheckService.js";
+import { SocketLimitService } from "../services/SocketLimitService.js";
+import { socketLimitFieldSource } from "../helpers/socketLimitValue.js";
 import { GemLootTypeExtension } from "../../domain/gems/GemLootTypeExtension.js";
 import { DamageRollLayoutAdapterRegistry } from "../ui/damage-roll-layout/DamageRollLayoutAdapterRegistry.js";
 
@@ -18,10 +20,9 @@ const TAB_RULES = "rules";
 const TAB_PERMISSIONS = "permissions";
 const TAB_CHECKS = "checks";
 const TAB_DISPLAY = "display";
-const TAB_TYPES = "types";
 const TAB_SUBTYPES = "subtypes";
 const TAB_ADVANCED = "advanced";
-const TAB_IDS = [TAB_RULES, TAB_PERMISSIONS, TAB_CHECKS, TAB_DISPLAY, TAB_TYPES, TAB_SUBTYPES, TAB_ADVANCED];
+const TAB_IDS = [TAB_RULES, TAB_PERMISSIONS, TAB_CHECKS, TAB_DISPLAY, TAB_SUBTYPES, TAB_ADVANCED];
 /** Tabs made only of plain setting rows, which share one panel layout. */
 const FIELD_TAB_IDS = [TAB_RULES, TAB_PERMISSIONS, TAB_CHECKS];
 
@@ -43,12 +44,22 @@ function handleFormSubmit(event, form, formData) {
 export class SocketsConfigApp extends BaseApplication {
   #inputListener;
   #keydownListener;
+  #invalidListener;
+  #revealingInvalid = false;
   #root = null;
   #activeTab = TAB_RULES;
   #baselines = {};
   #saved = false;
   #savedSelection = new Set();
   #systemSubtypes = [];
+  /** The Saves of this window, one after another. */
+  #saves = Promise.resolve();
+  /**
+   * The limits the last Save read (still waiting or writing), with each
+   * field's text: the next Save compares with and builds on them, not on the
+   * stored settings and `savedValue`, which that Save has not updated yet.
+   */
+  #pendingLimits = null;
 
   static DEFAULT_OPTIONS = foundry.utils.mergeObject(
     foundry.utils.deepClone(super.DEFAULT_OPTIONS ?? {}),
@@ -84,6 +95,10 @@ export class SocketsConfigApp extends BaseApplication {
           event.preventDefault();
           this.removeCustomSubtypeRow(target);
         },
+        toggleTypeSubtypes(event, target) {
+          event.preventDefault();
+          this.toggleTypeSubtypes(target);
+        },
         resetActiveTab(event) {
           event.preventDefault();
           this.resetActiveTab();
@@ -107,6 +122,7 @@ export class SocketsConfigApp extends BaseApplication {
     super(options);
     this.#inputListener = (event) => this.#handleInput(event);
     this.#keydownListener = (event) => this.#handleTabKeydown(event);
+    this.#invalidListener = (event) => this.#revealInvalidField(event);
   }
 
   async _preparePartContext(partId, context = {}, options) {
@@ -118,7 +134,18 @@ export class SocketsConfigApp extends BaseApplication {
   }
 
   async _processSubmitData(_event, _form, _formData) {
-    await this.#saveAll();
+    // The form is read now, when the GM clicks Save; the writes wait for the
+    // previous Save of this window (Foundry sends a second submit without
+    // waiting for the first). The last click is written last, and closing
+    // the window while a Save waits loses nothing: its values were read.
+    const values = this.#readSave();
+    this.#pendingLimits = { typeLimits: values.typeLimits, subtypeLimits: values.subtypeLimits, texts: new Map(values.limitFields) };
+    const pending = this.#pendingLimits;
+    const save = this.#saves.then(() => this.#writeSave(values)).finally(() => {
+      if (this.#pendingLimits === pending) this.#pendingLimits = null;
+    });
+    this.#saves = save.catch(() => {});
+    await save;
     return {};
   }
 
@@ -136,12 +163,15 @@ export class SocketsConfigApp extends BaseApplication {
     root.addEventListener("input", this.#inputListener);
     root.addEventListener("change", this.#inputListener);
     root.addEventListener("keydown", this.#keydownListener);
+    // `invalid` does not bubble: listen in the capture phase.
+    root.addEventListener("invalid", this.#invalidListener, true);
     this.#root = root;
 
     root
       .querySelectorAll("select[data-dynamic-description]")
       .forEach((field) => this.#updateSelectDescription(field));
     this.#refreshConditionalRows(root);
+    this.#refreshTypeLimits(root);
 
     // Remember each custom row's current key so edits can be recognized as
     // renames and carry the checked state over to the new key.
@@ -284,11 +314,8 @@ export class SocketsConfigApp extends BaseApplication {
       for (const input of panel.querySelectorAll("input[type='checkbox'][data-default-checked]")) {
         input.checked = input.dataset.defaultChecked === "true";
       }
-    } else if (this.#activeTab === TAB_TYPES) {
-      const defaults = new Set(ModuleSettings.getDefaultSocketableItemTypes());
-      for (const input of panel.querySelectorAll("input[data-type-value]")) {
-        input.checked = defaults.has(String(input.dataset.typeValue ?? "").toLowerCase());
-      }
+      // Socket rules shows the item types table too: its Reset covers it.
+      if (this.#activeTab === TAB_RULES) SocketsConfigApp.#resetItemTypes(panel);
     } else if (this.#activeTab === TAB_SUBTYPES) {
       const defaults = new Set([String(Constants.ITEM_SUBTYPE_GEM ?? "gem").toLowerCase()]);
       for (const input of panel.querySelectorAll("input[data-subtype-value]")) {
@@ -304,7 +331,20 @@ export class SocketsConfigApp extends BaseApplication {
     }
 
     this.#refreshConditionalRows();
+    // Resetting the default limit changes what the types inherit.
+    this.#refreshTypeLimits();
     this.#refreshDirtyUI();
+  }
+
+  /** The default item types checked, and no type or subtype limit: every one inherits the default limit. */
+  static #resetItemTypes(panel) {
+    const defaults = new Set(ModuleSettings.getDefaultSocketableItemTypes());
+    for (const input of panel.querySelectorAll("input[data-type-value]")) {
+      input.checked = defaults.has(String(input.dataset.typeValue ?? "").toLowerCase());
+    }
+    for (const input of panel.querySelectorAll("input[data-limit-level]")) {
+      input.value = "";
+    }
   }
 
   _onClickAction(event, target) {
@@ -321,6 +361,10 @@ export class SocketsConfigApp extends BaseApplication {
       case "removeCustomSubtype":
         event.preventDefault();
         this.removeCustomSubtypeRow(target);
+        return;
+      case "toggleTypeSubtypes":
+        event.preventDefault();
+        this.toggleTypeSubtypes(target);
         return;
       case "resetActiveTab":
         event.preventDefault();
@@ -367,7 +411,6 @@ export class SocketsConfigApp extends BaseApplication {
         { id: TAB_PERMISSIONS, icon: "fas fa-user-shield", label: strings.tabs.permissions, active: this.#activeTab === TAB_PERMISSIONS },
         { id: TAB_CHECKS, icon: "fas fa-dice-d20", label: strings.tabs.checks, active: this.#activeTab === TAB_CHECKS },
         { id: TAB_DISPLAY, icon: "fas fa-palette", label: strings.tabs.display, active: this.#activeTab === TAB_DISPLAY },
-        { id: TAB_TYPES, icon: "fas fa-link", label: strings.tabs.types, active: this.#activeTab === TAB_TYPES },
         { id: TAB_SUBTYPES, icon: "fas fa-gem", label: strings.tabs.subtypes, active: this.#activeTab === TAB_SUBTYPES },
         { id: TAB_ADVANCED, icon: "fas fa-screwdriver-wrench", label: strings.tabs.advanced, active: this.#activeTab === TAB_ADVANCED }
       ],
@@ -377,7 +420,9 @@ export class SocketsConfigApp extends BaseApplication {
           active: this.#activeTab === TAB_RULES,
           title: strings.tabs.rules,
           hint: strings.tabs.rulesHint,
-          fields: this.#buildRuleFields()
+          fields: this.#buildRuleFields(),
+          // The item types table (`types` below) follows the default limit.
+          hasTypeTable: true
         },
         {
           id: TAB_PERMISSIONS,
@@ -400,10 +445,8 @@ export class SocketsConfigApp extends BaseApplication {
         hint: strings.tabs.displayHint,
         fields: this.#buildDisplayFields()
       },
+      // The item types table of the Socket rules tab.
       types: {
-        active: this.#activeTab === TAB_TYPES,
-        title: strings.tabs.types,
-        hint: strings.tabs.typesHint,
         selectLabel: Constants.localize(
           "SCSockets.Settings.SocketableItemTypes.SelectLabel",
           "Item types that can receive sockets"
@@ -412,6 +455,18 @@ export class SocketsConfigApp extends BaseApplication {
           "SCSockets.Settings.SocketableItemTypes.SelectHint",
           "Choose one or more item types."
         ),
+        limitHint: Constants.localize(
+          "SCSockets.Settings.SocketableItemTypes.LimitHint",
+          "Max sockets: leave it empty to inherit. A subtype inherits from its item type, and an item type from the default limit above. Use -1 for unlimited. A GM can also set a limit on a single item from its Sockets tab."
+        ),
+        strings: {
+          typeColumn: Constants.localize("SCSockets.Settings.SocketableItemTypes.ColumnType", "Item type"),
+          maxColumn: Constants.localize("SCSockets.Settings.SocketableItemTypes.ColumnMax", "Max sockets"),
+          invalid: Constants.localize(
+            "SCSockets.Settings.SocketableItemTypes.Invalid",
+            "Enter a whole number of -1 or more, or leave it empty to inherit."
+          )
+        },
         options: this.#buildItemTypeOptions()
       },
       subtypes: {
@@ -491,11 +546,6 @@ export class SocketsConfigApp extends BaseApplication {
           "SCSockets.Settings.ConfigMenu.Tabs.DisplayHint",
           "Adjust how gem damage and the socket tab are presented in the UI."
         ),
-        types: Constants.localize("SCSockets.Settings.ConfigMenu.Tabs.Types", "Item types"),
-        typesHint: Constants.localize(
-          "SCSockets.Settings.ConfigMenu.Tabs.TypesHint",
-          "Choose which item types can receive sockets."
-        ),
         subtypes: Constants.localize("SCSockets.Settings.ConfigMenu.Tabs.Subtypes", "Gem subtypes"),
         subtypesHint: Constants.localize(
           "SCSockets.Settings.ConfigMenu.Tabs.SubtypesHint",
@@ -559,21 +609,8 @@ export class SocketsConfigApp extends BaseApplication {
   #buildRuleFields() {
     return [
       {
-        key: ModuleSettings.SETTING_MAX_SOCKETS,
-        name: Constants.localize(
-          "SCSockets.Settings.MaxSockets.Name",
-          "Maximum Number of Sockets per Item"
-        ),
-        hint: Constants.localize(
-          "SCSockets.Settings.MaxSockets.Hint",
-          "Maximum number of sockets an item can have. Use -1 for unlimited."
-        ),
-        isNumber: true,
-        defaultValue: "6",
-        value: Number(game.settings.get(Constants.MODULE_ID, ModuleSettings.SETTING_MAX_SOCKETS) ?? 6)
-      },
-      {
         key: ModuleSettings.SETTING_DELETE_ON_REMOVE,
+        sectionTitle: Constants.localize("SCSockets.Settings.ConfigMenu.Sections.Gems", "Gems"),
         name: Constants.localize("SCSockets.Settings.DeleteOnRemoval.Name", "Delete Gem on Removal"),
         hint: Constants.localize(
           "SCSockets.Settings.DeleteOnRemoval.Hint",
@@ -596,6 +633,18 @@ export class SocketsConfigApp extends BaseApplication {
         isCheckbox: true,
         defaultChecked: "true",
         checked: ModuleSettings.shouldConcealUnidentifiedGems()
+      },
+      {
+        key: ModuleSettings.SETTING_MAX_SOCKETS,
+        sectionTitle: Constants.localize("SCSockets.Settings.ConfigMenu.Sections.Limits", "Item types and limits"),
+        name: Constants.localize("SCSockets.Settings.MaxSockets.Name", "Default limit"),
+        hint: Constants.localize(
+          "SCSockets.Settings.MaxSockets.Hint",
+          "How many sockets an item can have when its subtype, its item type and the item itself have no limit of their own. Use -1 for unlimited."
+        ),
+        isNumber: true,
+        defaultValue: "6",
+        value: Number(game.settings.get(Constants.MODULE_ID, ModuleSettings.SETTING_MAX_SOCKETS) ?? 6)
       }
     ];
   }
@@ -908,11 +957,268 @@ export class SocketsConfigApp extends BaseApplication {
   #buildItemTypeOptions() {
     const selected = ModuleSettings.getSocketableItemTypes();
     const selectedSet = new Set(selected.map((value) => String(value ?? "").toLowerCase()));
-    return ModuleSettings.getAvailableSocketableItemTypes().map((entry) => ({
-      value: entry.value,
-      label: entry.label,
-      selected: selectedSet.has(String(entry.value ?? "").toLowerCase())
-    }));
+    const typeLimits = ModuleSettings.getItemTypeMaxSockets();
+    const subtypeLimits = ModuleSettings.getItemSubtypeMaxSockets();
+    const globalMax = ModuleSettings.getMaxSockets();
+
+    return ModuleSettings.getAvailableSocketableItemTypes().map((entry) => {
+      const type = String(entry.value ?? "").toLowerCase();
+      const typeLimit = typeLimits[type] ?? null;
+      const typeInherited = this.#describeInherited(globalMax, SocketLimitService.SOURCE_GLOBAL);
+      const subtypeInherited = typeLimit === null
+        ? typeInherited
+        : this.#describeInherited(typeLimit, SocketLimitService.SOURCE_TYPE);
+
+      const subtypes = ModuleSettings.getAvailableItemSubtypes(type).map((subtype) => {
+        const limit = subtypeLimits[type]?.[subtype.value] ?? null;
+        return {
+          value: subtype.value,
+          label: subtype.label,
+          maxValue: limit === null ? "" : String(limit),
+          maxAriaLabel: this.#formatMaxAriaLabel(`${entry.label} · ${subtype.label}`),
+          limitSource: socketLimitFieldSource(limit, typeLimit === null ? "default" : "type"),
+          ...subtypeInherited
+        };
+      });
+      const subtypeOverrideCount = subtypes.filter((subtype) => subtype.maxValue !== "").length;
+
+      return {
+        value: entry.value,
+        label: entry.label,
+        selected: selectedSet.has(type),
+        maxValue: typeLimit === null ? "" : String(typeLimit),
+        maxAriaLabel: this.#formatMaxAriaLabel(entry.label),
+        limitSource: socketLimitFieldSource(typeLimit),
+        ...typeInherited,
+        subtypes,
+        subtypeOverrideCount,
+        subtypesLabel: Constants.formatCount("SCSockets.Settings.SocketableItemTypes.SubtypeCount", {
+          count: subtypes.length
+        }),
+        ownLabel: SocketsConfigApp.#formatOwnCount(subtypeOverrideCount),
+        // Open the subtypes that already carry a limit, so it is never hidden.
+        expanded: subtypeOverrideCount > 0,
+        subtypesToggleLabel: Constants.localize(
+          "SCSockets.Settings.SocketableItemTypes.ToggleSubtypes",
+          "Subtype limits"
+        )
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Item type socket limits
+  // ---------------------------------------------------------------------------
+
+  toggleTypeSubtypes(target) {
+    const group = target?.closest?.("[data-type-group]");
+    const list = group?.querySelector?.("[data-subtype-limits]");
+    if (!list) return;
+    list.hidden = !list.hidden;
+    target.setAttribute("aria-expanded", list.hidden ? "false" : "true");
+  }
+
+  /** Placeholder text and tooltip for a limit field that inherits `max` from `source`. */
+  #describeInherited(max, source) {
+    const value = SocketLimitService.formatLimit(max);
+    const template = Constants.localize(
+      "SCSockets.Settings.SocketableItemTypes.InheritedTooltip",
+      "Empty inherits {value} from {source}."
+    );
+    return {
+      inheritedLabel: value,
+      inheritedTooltip: template
+        .replace("{value}", value)
+        .replace("{source}", SocketLimitService.getSourceLabel(source))
+    };
+  }
+
+  #formatMaxAriaLabel(label) {
+    const template = Constants.localize(
+      "SCSockets.Settings.SocketableItemTypes.MaxAriaLabel",
+      "Max sockets for {label}"
+    );
+    return template.replace("{label}", label);
+  }
+
+  /**
+   * Keeps the limit fields in step with the unsaved form: each empty field
+   * shows the value it would inherit (from the type field or from the default
+   * limit), each row names where its value comes from, the fields of an
+   * unchecked type are disabled without losing their value, and invalid
+   * entries are flagged.
+   */
+  #refreshTypeLimits(root = this.#root) {
+    const container = root?.querySelector?.("[data-type-limits]");
+    if (!container) return;
+
+    const globalLimit = SocketsConfigApp.#parseMaxSockets(
+      root.querySelector(`[name="${ModuleSettings.SETTING_MAX_SOCKETS}"]`)?.value
+    );
+    const globalMax = globalLimit < 0 ? Infinity : globalLimit;
+    const typeInherited = this.#describeInherited(globalMax, SocketLimitService.SOURCE_GLOBAL);
+    const invalidMessage = container.dataset.invalidMessage ?? "";
+
+    for (const group of container.querySelectorAll("[data-type-group]")) {
+      const enabled = group.querySelector("input[data-type-value]")?.checked === true;
+      group.classList.toggle("is-disabled", !enabled);
+
+      const typeInput = group.querySelector('input[data-limit-level="type"]');
+      const typeLimit = SocketLimitService.normalizeLimit(typeInput?.value);
+      const subtypeInherited = typeLimit === null
+        ? typeInherited
+        : this.#describeInherited(typeLimit, SocketLimitService.SOURCE_TYPE);
+      const subtypeInheritedSource = typeLimit === null ? "default" : "type";
+
+      for (const input of group.querySelectorAll("input[data-limit-level]")) {
+        const isType = input.dataset.limitLevel === "type";
+        const inherited = isType ? typeInherited : subtypeInherited;
+        input.disabled = !enabled;
+        input.placeholder = inherited.inheritedLabel;
+        input.dataset.tooltip = inherited.inheritedTooltip;
+        const row = input.closest("[data-limit-source]");
+        if (row) {
+          row.dataset.limitSource = socketLimitFieldSource(input.value, isType ? "default" : subtypeInheritedSource);
+        }
+
+        const raw = String(input.value ?? "").trim();
+        // A number field reports "" for text it cannot parse: badInput catches that.
+        const invalid = input.validity?.badInput === true
+          || (raw !== "" && SocketLimitService.normalizeLimit(raw) === null);
+        input.setCustomValidity(invalid ? invalidMessage : "");
+        input.setAttribute("aria-invalid", invalid ? "true" : "false");
+      }
+
+      const count = group.querySelector("[data-own-count]");
+      const overrides = Array.from(group.querySelectorAll('input[data-limit-level="subtype"]'))
+        .filter((input) => SocketLimitService.normalizeLimit(input.value) !== null).length;
+      if (count) {
+        count.textContent = SocketsConfigApp.#formatOwnCount(overrides);
+        count.hidden = overrides === 0;
+      }
+    }
+  }
+
+  /** "2 own": how many subtypes of a type set a limit of their own. */
+  static #formatOwnCount(count) {
+    return Constants.formatCount("SCSockets.Settings.SocketableItemTypes.OwnCount", { count });
+  }
+
+  /**
+   * Applies the limit fields this window changed over the limits stored now
+   * (or over those of a Save of this window still on its way).
+   * A field still holding the value it was rendered with is skipped, so a
+   * limit another GM saved meanwhile survives a save of unrelated settings,
+   * and types or subtypes this system no longer lists keep their limit.
+   */
+  #collectTypeLimits() {
+    // A Save still on its way: its limits are the base (see #pendingLimits).
+    const pending = this.#pendingLimits;
+    const typeLimits = { ...(pending?.typeLimits ?? ModuleSettings.getItemTypeMaxSockets()) };
+    const subtypeLimits = foundry.utils.deepClone(pending?.subtypeLimits ?? ModuleSettings.getItemSubtypeMaxSockets());
+    SocketsConfigApp.#applyLimitEdits(typeLimits, subtypeLimits, this.#collectLimitEdits());
+    return { typeLimits, subtypeLimits };
+  }
+
+  /**
+   * The limits this window changed: `[{ level, type, subtype?, limit }]`,
+   * `limit` null to inherit again. A field is an edit when its text differs
+   * from the one it was saved with or from the one a Save on its way read:
+   * that Save may still fail, and its edit is then this one's to write (an
+   * edit applied again over the stored value changes nothing). An invalid
+   * entry is not an edit (native validation blocks Save on enabled fields;
+   * this covers a disabled, unchecked type).
+   */
+  #collectLimitEdits() {
+    const pending = this.#pendingLimits;
+    const container = this.#root?.querySelector?.("[data-type-limits]");
+    const edits = [];
+    for (const input of container?.querySelectorAll?.("input[data-limit-level]") ?? []) {
+      const type = String(input.dataset.limitType ?? "").toLowerCase();
+      if (!type) continue;
+      const raw = String(input.value ?? "").trim();
+      const limit = SocketLimitService.normalizeLimit(raw);
+      const saved = String(input.dataset.savedValue ?? "").trim();
+      const read = pending?.texts.has(input) ? pending.texts.get(input) : saved;
+      if (input.validity?.badInput !== true && raw === saved && raw === read) continue;
+      if (limit === null && (raw !== "" || input.validity?.badInput === true)) continue;
+      if (input.dataset.limitLevel === "type") {
+        edits.push({ level: "type", type, limit });
+        continue;
+      }
+      const subtype = String(input.dataset.limitSubtype ?? "");
+      if (subtype) edits.push({ level: "subtype", type, subtype, limit });
+    }
+    return edits;
+  }
+
+  /** Applies `edits` to the two limit maps, in place. */
+  static #applyLimitEdits(typeLimits, subtypeLimits, edits) {
+    for (const { level, type, subtype, limit } of edits) {
+      if (level === "type") {
+        if (limit === null) delete typeLimits[type];
+        else typeLimits[type] = limit;
+        continue;
+      }
+      subtypeLimits[type] ??= {};
+      if (limit === null) delete subtypeLimits[type][subtype];
+      else subtypeLimits[type][subtype] = limit;
+      if (!Object.keys(subtypeLimits[type]).length) delete subtypeLimits[type];
+    }
+  }
+
+  /** Each limit field with the text Save reads from it. */
+  #readLimitFields() {
+    return Array.from(this.#root?.querySelectorAll?.("[data-type-limits] input[data-limit-level]") ?? [])
+      .map((input) => [input, String(input.value ?? "").trim()]);
+  }
+
+  /**
+   * After a save, compare later edits with the values just stored: the text
+   * each field held when Save read it, not what it holds now (a number typed
+   * while Save awaited is a newer edit, still unsaved).
+   */
+  static #markTypeLimitsSaved(fields) {
+    for (const [input, raw] of fields) {
+      // An invalid entry was not stored: keep comparing it with the old value.
+      if (raw === "" || SocketLimitService.normalizeLimit(raw) !== null) input.dataset.savedValue = raw;
+    }
+  }
+
+  /** Order-independent snapshot of the limits, for dirty tracking. */
+  #snapshotTypeLimits() {
+    const { typeLimits, subtypeLimits } = this.#collectTypeLimits();
+    const sorted = (map) => Object.keys(map).sort().map((key) => [key, map[key]]);
+    return {
+      types: sorted(typeLimits),
+      subtypes: Object.keys(subtypeLimits).sort().map((type) => [type, sorted(subtypeLimits[type])])
+    };
+  }
+
+  /**
+   * A field that fails validation may sit on a hidden tab, where the browser
+   * cannot show its message. Open that tab (and the subtype list) first.
+   */
+  #revealInvalidField(event) {
+    const field = event?.target;
+    if (!(field instanceof HTMLElement)) return;
+    // One submit fires `invalid` for every failing field; the browser reports
+    // the first one, so only that one may switch tabs.
+    if (this.#revealingInvalid) return;
+    this.#revealingInvalid = true;
+    // A task, not a microtask: microtasks run between the `invalid` listeners.
+    setTimeout(() => {
+      this.#revealingInvalid = false;
+    }, 0);
+    const panel = field.closest("[data-tab-panel]");
+    if (panel?.hidden) this.selectTab(panel.dataset.tabPanel);
+    const list = field.closest("[data-subtype-limits]");
+    if (list?.hidden) {
+      list.hidden = false;
+      list.closest("[data-type-group]")
+        ?.querySelector?.('[data-action="toggleTypeSubtypes"]')
+        ?.setAttribute("aria-expanded", "true");
+    }
   }
 
   /**
@@ -1081,6 +1387,16 @@ export class SocketsConfigApp extends BaseApplication {
       .filter((value) => value.length);
   }
 
+  /**
+   * Reads the global limit field the way Save stores it: an empty or unreadable
+   * field saves the setting's default. The Item types preview reads it through
+   * here too, so the inherited value it shows is the one Save will write.
+   */
+  static #parseMaxSockets(value) {
+    const parsed = Number.parseInt(String(value ?? ""), 10);
+    return Number.isInteger(parsed) ? parsed : ModuleSettings.DEFAULT_MAX_SOCKETS;
+  }
+
   #collectBehaviorValues(root = this.#root) {
     const form = root instanceof HTMLFormElement ? root : this.form;
     const field = (name) => form?.elements?.namedItem?.(name) ?? root?.querySelector?.(`[name="${name}"]`);
@@ -1096,8 +1412,7 @@ export class SocketsConfigApp extends BaseApplication {
       })
     );
 
-    const parsedMaxSockets = Number.parseInt(String(field(ModuleSettings.SETTING_MAX_SOCKETS)?.value ?? ""), 10);
-    const maxSockets = Number.isInteger(parsedMaxSockets) ? parsedMaxSockets : 6;
+    const maxSockets = SocketsConfigApp.#parseMaxSockets(field(ModuleSettings.SETTING_MAX_SOCKETS)?.value);
 
     const checkboxValue = (name, fallback) => {
       const input = field(name);
@@ -1178,23 +1493,60 @@ export class SocketsConfigApp extends BaseApplication {
   // Save
   // ---------------------------------------------------------------------------
 
-  async #saveAll() {
+  /**
+   * Everything a Save writes, read at once from the form, and the snapshot
+   * of each tab that becomes the new baseline: a field edited later stays
+   * marked as unsaved, and the next Save writes it.
+   */
+  #readSave() {
+    return {
+      root: this.#root,
+      written: Object.fromEntries(TAB_IDS.map((tabId) => [tabId, this.#snapshotTab(tabId)])),
+      custom: this.#collectCustomSubtypeEntries(),
+      selectedSubtypes: this.#collectSelectedSubtypes(),
+      selectedTypes: this.#collectSelectedTypes(),
+      ...this.#collectTypeLimits(),
+      limitEdits: this.#collectLimitEdits(),
+      limitFields: this.#readLimitFields(),
+      behavior: this.#collectBehaviorValues(),
+      maxSocketsText: this.#maxSocketsField()?.value ?? "",
+    };
+  }
+
+  /**
+   * Writes what `#readSave` read. The form is touched afterwards only while
+   * this window still shows the form that was read (not closed, not rendered again).
+   */
+  async #writeSave({
+    root, written, custom, selectedSubtypes, selectedTypes, limitEdits, limitFields,
+    behavior, maxSocketsText
+  }) {
+    const shown = () => Boolean(root) && this.#root === root;
+
     // Custom subtypes must land first: the selection below may reference keys
     // that only exist once GemLootTypeExtension re-registers them in CONFIG.
-    const custom = this.#collectCustomSubtypeEntries();
     await ModuleSettings.setCustomLootSubtypes(custom);
     GemLootTypeExtension.ensure();
 
-    const selection = await ModuleSettings.setGemLootSubtypes(this.#collectSelectedSubtypes());
+    const selection = await ModuleSettings.setGemLootSubtypes(selectedSubtypes);
     this.#savedSelection = new Set(selection.map((value) => String(value ?? "").toLowerCase()));
 
-    await ModuleSettings.setSocketableItemTypes(this.#collectSelectedTypes());
+    await ModuleSettings.setSocketableItemTypes(selectedTypes);
+    // Only this window's edits, over the limits stored when each map is written:
+    // a limit another GM saved meanwhile (on another type or subtype) stays.
+    const typeLimits = { ...ModuleSettings.getItemTypeMaxSockets() };
+    SocketsConfigApp.#applyLimitEdits(typeLimits, {}, limitEdits.filter((edit) => edit.level === "type"));
+    await ModuleSettings.setItemTypeMaxSockets(typeLimits);
+    const subtypeLimits = foundry.utils.deepClone(ModuleSettings.getItemSubtypeMaxSockets());
+    SocketsConfigApp.#applyLimitEdits({}, subtypeLimits, limitEdits.filter((edit) => edit.level === "subtype"));
+    await ModuleSettings.setItemSubtypeMaxSockets(subtypeLimits);
+    if (shown()) SocketsConfigApp.#markTypeLimitsSaved(limitFields);
 
-    const behavior = this.#collectBehaviorValues();
     for (const [key, role] of Object.entries(behavior.permissions)) {
       await game.settings.set(Constants.MODULE_ID, key, role);
     }
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_MAX_SOCKETS, behavior.maxSockets);
+    if (shown()) this.#showSavedMaxSockets(behavior.maxSockets, maxSocketsText);
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_DELETE_ON_REMOVE, behavior.deleteOnRemoval);
     await game.settings.set(
       Constants.MODULE_ID,
@@ -1228,13 +1580,34 @@ export class SocketsConfigApp extends BaseApplication {
     );
     await game.settings.set(Constants.MODULE_ID, ModuleSettings.SETTING_DEBUG_TRACE, behavior.debugTrace);
 
-    this.#captureBaselines();
-    this.#saved = true;
-    this.#refreshDirtyUI();
+    if (shown()) {
+      this.#baselines = written;
+      this.#saved = true;
+      this.#refreshDirtyUI();
+    }
 
     ui.notifications.info(
       Constants.localize("SCSockets.Settings.ConfigMenu.SavedNotification", "Simple Sockets settings saved.")
     );
+  }
+
+  /**
+   * The window stays open after Save, so a field that Save read blank or
+   * unreadable would keep showing that while the setting now holds the
+   * default. Fill in the stored value only then, and only while the field
+   * still holds the text Save read: Save awaits, and anything typed or
+   * cleared in the meantime is a newer edit to keep.
+   */
+  #showSavedMaxSockets(value, readText) {
+    const input = this.#maxSocketsField();
+    if (!input || Number.isInteger(Number.parseInt(String(readText ?? ""), 10))) return;
+    if (String(input.value ?? "") !== String(readText ?? "")) return;
+    input.value = String(value);
+    this.#refreshTypeLimits();
+  }
+
+  #maxSocketsField() {
+    return this.#root?.querySelector?.(`[name="${ModuleSettings.SETTING_MAX_SOCKETS}"]`) ?? null;
   }
 
   async #saveGemCheck(keys, check) {
@@ -1280,6 +1653,7 @@ export class SocketsConfigApp extends BaseApplication {
       this.#syncSubtypeGrid({ rename: this.#detectKeyRename(target) });
     }
     this.#refreshConditionalRows();
+    this.#refreshTypeLimits();
     this.#refreshDirtyUI();
   }
 
@@ -1308,7 +1682,10 @@ export class SocketsConfigApp extends BaseApplication {
         return JSON.stringify([
           behavior.maxSockets,
           behavior.deleteOnRemoval,
-          behavior.concealUnidentified
+          behavior.concealUnidentified,
+          // The item types table is part of this tab.
+          this.#collectSelectedTypes().sort(),
+          this.#snapshotTypeLimits()
         ]);
       }
       case TAB_PERMISSIONS:
@@ -1332,8 +1709,6 @@ export class SocketsConfigApp extends BaseApplication {
         const behavior = this.#collectBehaviorValues();
         return JSON.stringify([behavior.hideSupportCard, behavior.debugTrace]);
       }
-      case TAB_TYPES:
-        return JSON.stringify(this.#collectSelectedTypes().sort());
       case TAB_SUBTYPES:
         return JSON.stringify({
           selected: this.#collectSelectedSubtypes()
@@ -1418,6 +1793,7 @@ export class SocketsConfigApp extends BaseApplication {
     root.removeEventListener("input", this.#inputListener);
     root.removeEventListener("change", this.#inputListener);
     root.removeEventListener("keydown", this.#keydownListener);
+    root.removeEventListener("invalid", this.#invalidListener, true);
   }
 
   /** Roving arrow-key navigation for the sidebar tabs, per the WAI-ARIA tabs pattern. */

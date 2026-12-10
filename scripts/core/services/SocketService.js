@@ -6,6 +6,7 @@ import { InventoryService } from "./InventoryService.js";
 import { ItemResolver } from "../ItemResolver.js";
 import { SocketSlot } from "../model/SocketSlot.js";
 import { ModuleSettings } from "../settings/ModuleSettings.js";
+import { SocketLimitService } from "./SocketLimitService.js";
 import { SocketSlotConfigService } from "./SocketSlotConfigService.js";
 import { ItemSheetSync } from "../support/ItemSheetSync.js";
 import { DebugTrace } from "../support/DebugTrace.js";
@@ -837,11 +838,13 @@ export class SocketService {
       });
     }
     const currentSlots = SocketStore.peekSlots(hostItem);
-    const maxSlots = ModuleSettings.getMaxSockets();
+    const maxSlots = SocketLimitService.getMaxSockets(hostItem);
     if (!canBypassWorldSocketLimit && currentSlots.length >= maxSlots) {
       if (options?.notify !== false) {
+        const max = SocketLimitService.formatLimit(maxSlots);
         ui.notifications?.warn?.(
-          Constants.localize("SCSockets.Notifications.MaxReached", "Maximum number of sockets reached.")
+          game.i18n?.format?.("SCSockets.Notifications.MaxReachedLimit", { max })
+            ?? `Maximum number of sockets reached (${max}).`
         );
       }
       return SocketService.#buildResult({

@@ -1,5 +1,6 @@
 import { Constants } from "../Constants.js";
 import { ModuleSettings } from "../settings/ModuleSettings.js";
+import { SocketLimitService } from "../services/SocketLimitService.js";
 import { GemResourceService } from "../../domain/gems/GemResourceService.js";
 import { GemConcealmentService } from "../../domain/gems/GemConcealmentService.js";
 import { canUserSeeSlot, getSlotConfig, resolveSlotFrameImg } from "./socketSlotConfig.js";
@@ -47,7 +48,15 @@ export function buildSocketLayoutContext(item, {
     return rows;
   }, []);
 
+  const visibleSockets = Array.isArray(sockets)
+    ? sockets.filter((slot) => canUserSeeSlot({ ...slot, slotConfig: getSlotConfig(slot) }))
+    : [];
+
   return {
+    socketLimit: buildSocketLimitContext(item, {
+      count: visibleSockets.length,
+      canEditOverride: editable && Boolean(user?.isGM)
+    }),
     socketPools,
     hasSocketPools: socketPools.length > 0,
     socketResourceRows,
@@ -120,5 +129,32 @@ export function buildSocketLayoutContext(item, {
         return entries;
       }, [])
       : []
+  };
+}
+
+/**
+ * Socket count and limit shown in the Sockets tab header. `inherited*` is the
+ * limit the item would have without its own override, used as the override
+ * field's placeholder.
+ */
+function buildSocketLimitContext(item, { count, canEditOverride }) {
+  const override = SocketLimitService.getItemOverride(item);
+  const inherited = SocketLimitService.resolveFor(SocketLimitService.describeItem(item));
+  const resolved = SocketLimitService.resolve(item);
+  const isUnlimited = resolved.max === Infinity;
+  return {
+    count,
+    max: isUnlimited ? null : resolved.max,
+    maxLabel: SocketLimitService.formatLimit(resolved.max),
+    source: resolved.source,
+    sourceLabel: SocketLimitService.getSourceLabel(resolved.source),
+    override: override === null ? "" : override,
+    hasOverride: override !== null,
+    inheritedLabel: SocketLimitService.formatLimit(inherited.max),
+    inheritedSource: inherited.source,
+    inheritedSourceLabel: SocketLimitService.getSourceLabel(inherited.source),
+    isUnlimited,
+    isAtLimit: !isUnlimited && count >= resolved.max,
+    canEditOverride
   };
 }

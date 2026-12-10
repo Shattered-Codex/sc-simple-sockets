@@ -18,6 +18,7 @@
       "CannotOpenGem": "Não foi possível abrir o item da gema.",
       "SocketGemChanged": "A gema encaixada mudou desde que esta ficha foi aberta. Feche-a e abra a gema novamente.",
       "MaxReached": "Quantidade máxima de soquetes atingida.",
+      "MaxReachedLimit": "Quantidade máxima de soquetes atingida ({max}).",
       "EditPermissionDenied": "Você não tem permissão para modificar os soquetes deste item.",
       "RemoveGemPermissionDenied": "Você não tem permissão para remover a gema que já está neste soquete.",
       "GemRequiresSocket": "Esta gema precisa estar em um soquete para ser utilizada.",
@@ -357,11 +358,30 @@
         "SelectHint": "Escolha um ou mais tipos de item.",
         "Save": "Salvar",
         "Reset": "Restaurar padrões",
-        "UnsavedChanges": "Você tem alterações não salvas."
+        "UnsavedChanges": "Você tem alterações não salvas.",
+        "LimitHint": "Máx. de soquetes: deixe vazio para herdar. Um subtipo herda do seu tipo de item, e um tipo de item herda do limite padrão acima. Use -1 para ilimitado. O GM também pode definir o limite de um item específico na aba Soquetes dele.",
+        "ColumnType": "Tipo de item",
+        "ColumnMax": "Máx. de soquetes",
+        "ColumnSource": "Origem",
+        "ColumnSubtypes": "Subtipos",
+        "SubtypeCount": "{count} subtipos",
+        "SubtypeCountOne": "{count} subtipo",
+        "OwnCount": "{count} próprios",
+        "OwnCountOne": "{count} próprio",
+        "Source": {
+          "Own": "Limite próprio",
+          "Unlimited": "Ilimitado",
+          "Default": "Limite padrão",
+          "FromType": "de {type}"
+        },
+        "MaxAriaLabel": "Máx. de soquetes para {label}",
+        "InheritedTooltip": "Herdado: {value} ({source}). Deixe vazio para continuar herdando.",
+        "Invalid": "Informe um número inteiro igual ou maior que -1, ou deixe vazio para herdar.",
+        "ToggleSubtypes": "Limites por subtipo"
       },
       "MaxSockets": {
-        "Name": "Número máximo de soquetes por item",
-        "Hint": "Número máximo de soquetes que um item pode ter. Use -1 para ilimitado."
+        "Name": "Limite padrão",
+        "Hint": "Quantos soquetes um item pode ter quando o subtipo, o tipo de item e o próprio item não têm limite próprio. Use -1 para ilimitado."
       },
       "DeleteOnRemoval": {
         "Name": "Destruir gema ao remover",
@@ -489,7 +509,7 @@
         "Cancel": "Cancelar",
         "Sections": {
           "Rules": "Regras de soquetes",
-          "RulesHint": "Controle quem pode editar soquetes e como as gemas se comportam ao serem encaixadas ou removidas.",
+          "RulesHint": "Defina quantos soquetes um item pode ter e o que acontece com as gemas neles.",
           "Display": "Exibição",
           "DisplayHint": "Ajuste como o dano das gemas e a aba de soquetes são apresentados na interface."
         }
@@ -501,19 +521,21 @@
         "Title": "Simple Sockets — Configurações",
         "Tabs": {
           "Rules": "Regras de soquete",
-          "RulesHint": "Defina quantos soquetes um item pode ter e o que acontece com as gemas neles.",
+          "RulesHint": "Escolha o que acontece com as gemas, quais tipos de item podem receber soquetes e quantos cada um comporta.",
           "Permissions": "Permissões",
           "PermissionsHint": "Escolha o papel mínimo necessário para alterar os soquetes de um item.",
           "Checks": "Testes de gema",
           "ChecksHint": "Opcionalmente, exija uma rolagem para encaixar ou retirar uma gema e decida o que uma falha causa.",
           "Display": "Exibição",
           "DisplayHint": "Ajuste como o dano de gemas e a aba de soquetes aparecem na interface.",
-          "Types": "Tipos de item",
-          "TypesHint": "Escolha quais tipos de item podem receber soquetes.",
           "Subtypes": "Subtipos de gema",
           "SubtypesHint": "Selecione quais subtipos de saque contam como gemas e gerencie subtipos personalizados. Novos subtipos personalizados aparecem na seleção acima assim que são adicionados.",
           "Advanced": "Avançado",
           "AdvancedHint": "Opções pessoais deste navegador: o popup de novidades e os logs de diagnóstico."
+        },
+        "Sections": {
+          "Gems": "Gemas",
+          "Limits": "Tipos de item e limites"
         },
         "CustomBadge": "personalizado",
         "Save": "Salvar alterações",
@@ -736,7 +758,7 @@
             },
             "IgnoreMaxSockets": {
               "Label": "Ignorar limite de sockets",
-              "Hint": "Quando ativado, esta activity pode adicionar um socket mesmo se o item já estiver no limite global de sockets."
+              "Hint": "Quando ativado, esta activity pode adicionar um socket mesmo se o item já estiver no limite de sockets dele (do item, subtipo, tipo ou global)."
             },
             "TargetCondition": {
               "Label": "Condição do item alvo",
@@ -1244,6 +1266,16 @@
       "Name": "Gema não identificada",
       "CannotInspect": "Esta gema não pode ser inspecionada até ser identificada.",
       "Description": "Esta gema não foi identificada."
+    },
+    "SocketLimit": {
+      "Source": {
+        "Item": "Este item",
+        "Subtype": "Subtipo do item",
+        "Type": "Tipo de item",
+        "Global": "Limite padrão"
+      },
+      "OverrideLabel": "Limite de soquetes deste item",
+      "OverrideTooltip": "Limite de soquetes deste item (só GM). Vazio herda {value} ({source}). Use -1 para ilimitado."
     }
   }
 }

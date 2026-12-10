@@ -32,7 +32,8 @@ export class Constants {
     gemCritMultiplier: "gemCritMultiplier",
     gemAttackBonus: "gemAttackBonus",
     socketDescription: "socketDescription",
-    socketTabEnabled: "socketTabEnabled"
+    socketTabEnabled: "socketTabEnabled",
+    maxSockets: "maxSockets"
   };
   static GEM_ALLOWED_TYPES_ALL = "*";
   static SOCKET_SLOT_IMG = `modules/${this.MODULE_ID}/assets/imgs/socket-slot.webp`;
@@ -90,6 +91,23 @@ export class Constants {
     }
 
     return fallback ?? key;
+  }
+
+  /**
+   * `game.i18n.format` for a text with `{count}`: a count of 1 uses the
+   * sibling key `<key>One` ("1 gem", "1 selecionada"), taken from wherever
+   * the plural would come from. A language that translates the plural but
+   * not the singular keeps its own plural rather than English's singular; a
+   * language that translates neither reads both from the English fallback
+   * (Foundry keeps the two apart). Undefined without `game.i18n`, so callers
+   * keep their fallback.
+   */
+  static formatCount(key, data = {}) {
+    const i18n = game?.i18n;
+    const singular = `${key}One`;
+    const translated = Boolean(i18n?.has?.(key, false));
+    const hasSingular = data.count === 1 && Boolean(i18n?.has?.(singular, !translated));
+    return i18n?.format?.(hasSingular ? singular : key, data);
   }
 
   static isDebugEnabled() {

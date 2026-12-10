@@ -1,6 +1,7 @@
 import { Constants } from "../Constants.js";
 import { ModuleSettings } from "../settings/ModuleSettings.js";
 import { SocketService } from "../services/SocketService.js";
+import { SocketLimitService } from "../services/SocketLimitService.js";
 import { SocketSlotConfigService } from "../services/SocketSlotConfigService.js";
 import { SelectionController } from "./SelectionController.js";
 import { normalizeSlotConfig, normalizeSlotColor } from "../helpers/socketSlotConfig.js";
@@ -373,9 +374,10 @@ export class AddSocketWorkflow {
         continue;
       }
 
-      const max = ModuleSettings.getMaxSockets();
+      const maxSockets = SocketLimitService.getMaxSockets(item);
+      const max = SocketLimitService.formatLimit(maxSockets);
       const count = getSocketCount(item);
-      if (!bypassWorldSocketLimit && Number.isFinite(max) && count >= max) {
+      if (!bypassWorldSocketLimit && count >= maxSockets) {
         const retry = await DialogV2.confirm({
           window: {
             title: Constants.localize(
@@ -466,12 +468,16 @@ export class AddSocketWorkflow {
           return { success: false, reason: "cancelled" };
         }
 
-        await SocketService.addSlot(item, {
+        // The service queue revalidates the limit and warns the user itself when it refuses.
+        const result = await SocketService.addSlot(item, {
           ignoreMaxSockets: bypassWorldSocketLimit,
           bypassWorldSocketLimit,
           bypassPermission: !hasModulePermission,
           slotConfig
         });
+        if (!result?.success) {
+          return { success: false, reason: result?.reason ?? "error" };
+        }
         this.#notify(
           "info",
           "SCSockets.Macro.AddSocket.Success",

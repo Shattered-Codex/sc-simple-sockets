@@ -198,8 +198,25 @@ export class ModuleSettingsRegistrar {
       scope: "world",
       config: false,
       type: Number,
-      default: 6
+      default: ModuleSettings.DEFAULT_MAX_SOCKETS,
+      // Sockets tabs show the inherited limit, so they follow the global too.
+      onChange: () => ModuleSettings.refreshOpenSheets({ item: true, actor: false })
     });
+
+    // Per type and per subtype limits. Empty by default, so every item keeps
+    // the global limit until a GM sets a more specific one.
+    for (const key of [
+      ModuleSettings.SETTING_ITEM_TYPE_MAX_SOCKETS,
+      ModuleSettings.SETTING_ITEM_SUBTYPE_MAX_SOCKETS
+    ]) {
+      game.settings.register(Constants.MODULE_ID, key, {
+        scope: "world",
+        config: false,
+        type: Object,
+        default: {},
+        onChange: () => ModuleSettings.refreshOpenSheets({ item: true, actor: false })
+      });
+    }
   }
 
   #registerDeleteOnRemoval() {

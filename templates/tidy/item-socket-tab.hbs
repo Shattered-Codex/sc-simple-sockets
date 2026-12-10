@@ -11,6 +11,16 @@
     </div>
 
     <div class="tidy-table-header-cell tidy-table-actions" data-tidy-sheet-part="table-header-cell">
+      {{#if socketLimit.canEditOverride}}
+      <label class="sc-sockets-limit{{#if socketLimit.isAtLimit}} is-at-limit{{/if}}{{#if socketLimit.hasOverride}} has-override{{/if}}"
+        data-tooltip="{{ localize 'SCSockets.SocketLimit.OverrideTooltip' value=socketLimit.inheritedLabel source=socketLimit.inheritedSourceLabel }}"
+        data-tooltip-direction="UP">
+        <span class="sc-sockets-limit__count" aria-hidden="true">{{socketLimit.count}}&nbsp;/</span>
+        <input type="number" class="sc-sockets-limit__input" min="-1" step="1" inputmode="numeric"
+          data-sc-max-sockets-override value="{{socketLimit.override}}" placeholder="{{socketLimit.inheritedLabel}}"
+          aria-label="{{ localize 'SCSockets.SocketLimit.OverrideLabel' }}">
+      </label>
+      {{/if}}
       {{#if canAddSocketSlot}}
         <a class="tidy-table-button"
            data-action="addSocketSlot"
