@@ -45,6 +45,40 @@ export class EffectService {
     return EffectService.#buildCreatedEffectIdMap(sourceEffectIds, createdEffects);
   }
 
+  /**
+   * Moves the effects of every socket after `removedIndex` down by one, as
+   * the socket list does when that socket is removed. Effects keep their ids.
+   * @returns {Promise<{applied: boolean, restore: object[]}>} Whether every
+   *   effect moved (a hook can cancel the write without an error), and the
+   *   updates that move them back, for `restoreSlots`.
+   */
+  static async shiftSlotsAfterRemoval(hostItem, removedIndex, options = {}) {
+    const slotPath = `flags.${Constants.MODULE_ID}.${Constants.FLAG_SOURCE_GEM}.slot`;
+    const slotOf = (effect) => Number(effect?.flags?.[Constants.MODULE_ID]?.[Constants.FLAG_SOURCE_GEM]?.slot);
+    const shifted = (hostItem?.effects?.contents ?? []).flatMap((effect) => {
+      const slot = slotOf(effect);
+      return Number.isInteger(slot) && slot > removedIndex ? [{ id: effect.id, slot }] : [];
+    });
+    const restore = shifted.map(({ id, slot }) => ({ _id: id, [slotPath]: slot }));
+    if (!shifted.length) return { applied: true, restore };
+
+    await hostItem.updateEmbeddedDocuments(
+      "ActiveEffect",
+      shifted.map(({ id, slot }) => ({ _id: id, [slotPath]: slot - 1 })),
+      options
+    );
+    const current = new Map((hostItem.effects?.contents ?? []).map((effect) => [effect.id, effect]));
+    const applied = shifted.every(({ id, slot }) => slotOf(current.get(id)) === slot - 1);
+    return { applied, restore };
+  }
+
+  /** Undoes `shiftSlotsAfterRemoval` with the updates it returned. */
+  static async restoreSlots(hostItem, restoreUpdates, options = {}) {
+    if (restoreUpdates?.length) {
+      await hostItem.updateEmbeddedDocuments("ActiveEffect", restoreUpdates, options);
+    }
+  }
+
   static async removeGemEffects(hostItem, slotIndex, options = {}) {
     const list = hostItem.effects?.contents ?? [];
     const ids = list

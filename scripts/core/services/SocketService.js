@@ -339,7 +339,11 @@ export class SocketService {
     const shouldDeleteReplacedGem = SocketService.#shouldDeleteGemOnRemoval(previousSlot);
     const shouldReturnReplacedGem = Boolean(previousSlot?.gem || previousSlot?._gemData) && !shouldDeleteReplacedGem;
     const replacedGemSnapshot = shouldReturnReplacedGem
-      ? ItemResolver.expandSnapshot(previousSlot?._gemData ?? null)
+      ? ActivityTransferService.copySpentUsesToGem(
+        hostItem,
+        idx,
+        ItemResolver.expandSnapshot(previousSlot?._gemData ?? null)
+      )
       : null;
     SocketService.#keepGemUnidentified(hostItem, replacedGemSnapshot);
 
@@ -718,7 +722,12 @@ export class SocketService {
     const shouldDeleteGem = removal?.failure === ModuleSettings.REMOVAL_FAILURE_LOSE
       || SocketService.#shouldDeleteGemOnRemoval(slot, { mode: removalMode });
     const shouldBreakGem = !shouldDeleteGem && removal?.failure === ModuleSettings.REMOVAL_FAILURE_BREAK;
-    const gemSnapshot = ItemResolver.expandSnapshot(slot?._gemData ?? null);
+    // The returned gem keeps the uses spent while it was socketed.
+    const gemSnapshot = ActivityTransferService.copySpentUsesToGem(
+      hostItem,
+      idx,
+      ItemResolver.expandSnapshot(slot?._gemData ?? null)
+    );
     if (shouldBreakGem) {
       GemBreakService.markDataBroken(gemSnapshot);
     }
@@ -907,7 +916,34 @@ export class SocketService {
       slotIndex: idx,
       options: DebugTrace.describeOptions(updateOptions)
     });
-    const result = await SocketStore.removeSlot(hostItem, idx, updateOptions);
+    // Later sockets move down one index: their transferred activities and
+    // effects must follow, or extracting from them would act on another gem.
+    // Effects move first, as one write that keeps their ids. If they do not
+    // all move, or the socket list write fails or is cancelled by a hook,
+    // they are moved back and the socket stays.
+    const effectHost = SocketService.#resolveHostItem(hostItem);
+    const effectShift = await EffectService.shiftSlotsAfterRemoval(effectHost, idx, updateOptions);
+    const keepSlot = () => SocketService.#restoreSlotEffects(effectHost, effectShift.restore, updateOptions);
+    if (!effectShift.applied) {
+      await keepSlot();
+      return SocketService.#buildResult({ success: false, changed: false, reason: "slot-not-removed" });
+    }
+    let result;
+    try {
+      result = await SocketStore.removeSlot(
+        hostItem,
+        idx,
+        updateOptions,
+        ActivityTransferService.buildSlotRemovalUpdate(hostItem, idx)
+      );
+    } catch (error) {
+      await keepSlot();
+      throw error;
+    }
+    if (SocketStore.peekSlots(SocketService.#resolveHostItem(hostItem)).length >= currentSlots.length) {
+      await keepSlot();
+      return SocketService.#buildResult({ success: false, changed: false, reason: "slot-not-removed" });
+    }
     SocketService.#emitSocketRemoved(hostItem, {
       slotIndex: idx,
       slot: removedSlot,
@@ -918,6 +954,14 @@ export class SocketService {
       slotIndex: idx
     });
     return result;
+  }
+
+  static async #restoreSlotEffects(hostItem, restoreUpdates, options = {}) {
+    try {
+      await EffectService.restoreSlots(SocketService.#resolveHostItem(hostItem), restoreUpdates, options);
+    } catch (error) {
+      console.error(`[${Constants.MODULE_ID}] failed to restore socket effects after slot removal error:`, error);
+    }
   }
 
   static async #removeSlotWithContents(hostItem, idx, options = {}, removal = null) {
@@ -1150,11 +1194,8 @@ export class SocketService {
         currentHostItem?.getFlag?.(Constants.MODULE_ID, Constants.FLAG_SOCKET_ACTIVITIES) ?? null
       ),
       activities: foundry.utils.deepClone(source.system?.activities ?? {}),
-      effects: (currentHostItem?.effects?.contents ?? []).map((effect) => {
-        const data = effect.toObject();
-        delete data._id;
-        return data;
-      })
+      // Ids are kept: activities refer to the host's effects by id.
+      effects: (currentHostItem?.effects?.contents ?? []).map((effect) => effect.toObject())
     };
   }
 
@@ -1196,18 +1237,35 @@ export class SocketService {
       return currentHostItem ?? null;
     }
 
-    const effectIds = (currentHostItem?.effects?.contents ?? [])
-      .map((effect) => effect?.id)
-      .filter((id) => typeof id === "string" && id.length);
-    if (effectIds.length) {
-      await currentHostItem.deleteEmbeddedDocuments("ActiveEffect", effectIds, options);
+    // Effects are restored under their own ids, so activity references to
+    // them stay valid: existing ones are updated, missing ones re-created.
+    const savedEffects = Array.isArray(hostState.effects) ? hostState.effects : [];
+    const savedIds = new Set(savedEffects.map((effect) => effect?._id).filter(Boolean));
+    const currentEffects = new Map((currentHostItem?.effects?.contents ?? [])
+      .filter((effect) => typeof effect?.id === "string" && effect.id.length)
+      .map((effect) => [effect.id, effect]));
+    const currentIds = new Set(currentEffects.keys());
+    const extraIds = [...currentIds].filter((id) => !savedIds.has(id));
+    if (extraIds.length) {
+      await currentHostItem.deleteEmbeddedDocuments("ActiveEffect", extraIds, options);
     }
-
-    if (Array.isArray(hostState.effects) && hostState.effects.length) {
+    // Unchanged effects are left alone, so a rollback never repeats a write
+    // that just failed.
+    const toUpdate = savedEffects.filter((effect) => currentIds.has(effect?._id)
+      && JSON.stringify(currentEffects.get(effect._id).toObject()) !== JSON.stringify(effect));
+    if (toUpdate.length) {
+      await currentHostItem.updateEmbeddedDocuments(
+        "ActiveEffect",
+        toUpdate.map((effect) => foundry.utils.deepClone(effect)),
+        options
+      );
+    }
+    const toCreate = savedEffects.filter((effect) => !currentIds.has(effect?._id));
+    if (toCreate.length) {
       await currentHostItem.createEmbeddedDocuments(
         "ActiveEffect",
-        hostState.effects.map((effect) => foundry.utils.deepClone(effect)),
-        options
+        toCreate.map((effect) => foundry.utils.deepClone(effect)),
+        { ...options, keepId: true }
       );
     }
 

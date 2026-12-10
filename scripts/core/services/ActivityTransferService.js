@@ -195,6 +195,121 @@ export class ActivityTransferService {
     });
   }
 
+  /**
+   * Writes the spent uses of the host's copies of a slot's activities back
+   * into the gem's data, before those copies are removed. The gem data was
+   * captured when the gem was socketed; uses spent or recovered since then
+   * only exist on the host copies.
+   * @param {Item} hostItem The item holding the socket.
+   * @param {number} slotIndex The socket the gem leaves.
+   * @param {object|null} gemData The expanded gem source, changed in place.
+   * @returns {object|null} gemData.
+   */
+  static copySpentUsesToGem(hostItem, slotIndex, gemData) {
+    hostItem = ItemSheetSync.resolve(hostItem);
+    const gemActivities = gemData?.system?.activities;
+    if (!hostItem || !gemActivities || typeof gemActivities !== "object") {
+      return gemData;
+    }
+
+    const slotData = hostItem.getFlag?.(Constants.MODULE_ID, Constants.FLAG_SOCKET_ACTIVITIES)?.[slotIndex];
+    const listedIds = new Set(Array.isArray(slotData?.activityIds) ? slotData.activityIds : []);
+    const meta = slotData?.activityMeta ?? {};
+    const hostActivities = hostItem.toObject().system?.activities ?? {};
+    for (const [hostActivityId, activity] of Object.entries(hostActivities)) {
+      const sourceGem = activity?.flags?.[Constants.MODULE_ID]?.[Constants.FLAG_SOURCE_GEM];
+      // The activity's own link decides; older transfers only listed the
+      // activity under its slot in the socketActivities flag.
+      const inSlot = sourceGem?.slot != null
+        ? Number(sourceGem.slot) === Number(slotIndex)
+        : listedIds.has(hostActivityId) || Boolean(meta[hostActivityId]);
+      if (!inSlot) continue;
+
+      const sourceId = sourceGem?.sourceId ?? meta[hostActivityId]?.sourceId;
+      const target = sourceId ? gemActivities[sourceId] : null;
+      const spent = Number(activity?.uses?.spent);
+      if (!target || typeof target !== "object" || !Number.isFinite(spent)) continue;
+
+      target.uses = { ...(target.uses ?? {}), spent };
+    }
+    return gemData;
+  }
+
+  /**
+   * Update data that keeps transferred activities and the socketActivities
+   * flag pointing at the same sockets once `removedIndex` is spliced out of
+   * the socket list: every later socket moves down by one. Meant to be written
+   * in the same update as the new socket list.
+   * @param {Item} hostItem The item losing a socket.
+   * @param {number} removedIndex The socket being removed.
+   * @returns {object} Flattened update data; empty when nothing moves.
+   */
+  static buildSlotRemovalUpdate(hostItem, removedIndex) {
+    hostItem = ItemSheetSync.resolve(hostItem);
+    const updateData = {};
+    if (!hostItem || !Number.isInteger(removedIndex) || removedIndex < 0) {
+      return updateData;
+    }
+
+    const sourceFlagPath = `flags.${Constants.MODULE_ID}.${Constants.FLAG_SOURCE_GEM}.slot`;
+    const activities = hostItem.toObject().system?.activities ?? {};
+    for (const [activityId, activity] of Object.entries(activities)) {
+      const slot = Number(activity?.flags?.[Constants.MODULE_ID]?.[Constants.FLAG_SOURCE_GEM]?.slot);
+      if (Number.isInteger(slot) && slot > removedIndex) {
+        updateData[`system.activities.${activityId}.${sourceFlagPath}`] = slot - 1;
+      }
+    }
+
+    const stored = hostItem.getFlag?.(Constants.MODULE_ID, Constants.FLAG_SOCKET_ACTIVITIES);
+    if (!stored || typeof stored !== "object") {
+      return updateData;
+    }
+    const flagPath = `flags.${Constants.MODULE_ID}.${Constants.FLAG_SOCKET_ACTIVITIES}`;
+    const moved = new Map();
+    for (const [key, payload] of Object.entries(stored)) {
+      const slot = Number(key);
+      if (!Number.isInteger(slot) || slot <= removedIndex || !payload || typeof payload !== "object") continue;
+      moved.set(slot - 1, {
+        ...payload,
+        activityMeta: Object.fromEntries(Object.entries(payload.activityMeta ?? {}).map(([id, meta]) => [
+          id,
+          meta && typeof meta === "object" ? { ...meta, slot: slot - 1 } : meta
+        ]))
+      });
+    }
+
+    // Entries are written field by field: an update merges objects, so a
+    // whole entry written over another would keep the other's activityMeta.
+    for (const key of Object.keys(stored)) {
+      const slot = Number(key);
+      if (Number.isInteger(slot) && slot >= removedIndex && !moved.has(slot)) {
+        Compatibility.addDeletion(updateData, `${flagPath}.${key}`);
+      }
+    }
+    for (const [slot, payload] of moved) {
+      const current = stored[slot];
+      if (!current || typeof current !== "object") {
+        updateData[`${flagPath}.${slot}`] = payload;
+        continue;
+      }
+      for (const id of Object.keys(current.activityMeta ?? {})) {
+        if (!Object.prototype.hasOwnProperty.call(payload.activityMeta, id)) {
+          Compatibility.addDeletion(updateData, `${flagPath}.${slot}.activityMeta.${id}`);
+        }
+      }
+      for (const [field, value] of Object.entries(payload)) {
+        if (field === "activityMeta") {
+          for (const [id, meta] of Object.entries(value)) {
+            updateData[`${flagPath}.${slot}.activityMeta.${id}`] = meta;
+          }
+        } else {
+          updateData[`${flagPath}.${slot}.${field}`] = value;
+        }
+      }
+    }
+    return updateData;
+  }
+
   static async reconcileDerivedActivities(hostItem, _changes = {}, options = {}) {
     hostItem = ItemSheetSync.resolve(hostItem);
     if (!hostItem || !ActivityTransferService.#hasActivitiesField(hostItem)) {

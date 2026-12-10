@@ -172,6 +172,12 @@ export class InventoryService {
       return false;
     }
 
+    // Copies of one source differ in spent uses once used: a spent gem merged
+    // into a stack of unused ones would lose what it spent.
+    if (itemStackData.spentUses !== payloadStackData.spentUses) {
+      return false;
+    }
+
     if (itemStackData.sourceId && payloadStackData.sourceId) {
       return itemStackData.sourceId === payloadStackData.sourceId;
     }
@@ -215,9 +221,28 @@ export class InventoryService {
       sourceId,
       broken: GemBreakService.isBroken(raw),
       unidentified: raw?.system?.identified === false,
+      spentUses: InventoryService.#describeSpentUses(raw),
       hasAscendantState: InventoryService.#hasAscendantItemState(raw),
       fingerprint: sourceId ? "" : InventoryService.#buildStackFingerprint(raw)
     };
+  }
+
+  /**
+   * The item's and its activities' spent uses, ignoring unspent ones so that
+   * items without any spent use keep stacking as before.
+   */
+  static #describeSpentUses(source) {
+    const spent = [];
+    const itemSpent = Number(source?.system?.uses?.spent) || 0;
+    if (itemSpent) spent.push(["", itemSpent]);
+    const activities = source?.system?.activities;
+    if (activities && typeof activities === "object" && !Array.isArray(activities)) {
+      for (const [id, activity] of Object.entries(activities)) {
+        const activitySpent = Number(activity?.uses?.spent) || 0;
+        if (activitySpent) spent.push([id, activitySpent]);
+      }
+    }
+    return JSON.stringify(spent.sort(([left], [right]) => left.localeCompare(right)));
   }
 
   static #hasAscendantItemState(source) {
