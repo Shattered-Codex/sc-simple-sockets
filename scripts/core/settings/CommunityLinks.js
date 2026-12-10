@@ -6,7 +6,7 @@ import { Constants } from "../Constants.js";
  * They used to be registered settings menus, which Foundry renders as a full
  * label + hint + button row each — two rows of vertical space for what are
  * really just links. They are injected as one compact strip at the end of the
- * module's settings section instead.
+ * module's settings section instead, followed by a short support note.
  */
 const LINKS = Object.freeze([
   Object.freeze({
@@ -38,9 +38,26 @@ const LINKS = Object.freeze([
   })
 ]);
 
+/** The lines of the support note under the strip, one per span. */
+const NOTE_LINES = Object.freeze([
+  Object.freeze({
+    key: "SCSockets.Settings.CommunityLinks.NotePatreon",
+    fallback: "Enjoying this module? Consider joining my Patreon for access to many more modules, and take a look at the wiki."
+  }),
+  Object.freeze({
+    key: "SCSockets.Settings.CommunityLinks.NoteDiscord",
+    fallback: "Have a suggestion or found a bug? Let me know on the Discord channel."
+  })
+]);
+
 export class CommunityLinks {
   static definitions() {
     return LINKS;
+  }
+
+  /** The lines of the note under the strip, localized. */
+  static noteLines() {
+    return NOTE_LINES.map((line) => Constants.localize(line.key, line.fallback));
   }
 
   /** The links with their labels resolved, in the order the strip renders. */
@@ -64,7 +81,7 @@ export class CommunityLinks {
   }
 
   /**
-   * Appends the strip to the module's own settings section. Foundry renders one
+   * Appends the strip, and the note under it, to the module's own settings section. Foundry renders one
    * `section[data-category="<module id>"]` per package, so the strip can be
    * anchored directly instead of walking up from a button.
    */
@@ -88,8 +105,21 @@ export class CommunityLinks {
       strip.append(CommunityLinks.#button(link));
     }
 
-    section.append(strip);
+    // The strip doubles as the "already injected" marker checked above, so the
+    // note is only ever appended together with it.
+    section.append(strip, CommunityLinks.#note());
     return strip;
+  }
+
+  static #note() {
+    const note = globalThis.document.createElement("p");
+    note.className = "sc-sockets-community-note";
+    for (const text of CommunityLinks.noteLines()) {
+      const line = globalThis.document.createElement("span");
+      line.textContent = text;
+      note.append(line);
+    }
+    return note;
   }
 
   static #button(link) {

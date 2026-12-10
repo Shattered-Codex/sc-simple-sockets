@@ -497,7 +497,9 @@
         "Hint": "Entre no servidor do Discord da Shattered Codex."
       },
       "CommunityLinks": {
-        "Aria": "Links da comunidade"
+        "Aria": "Links da comunidade",
+        "NotePatreon": "Está gostando deste módulo? Considere apoiar no Patreon para ter acesso a muitos outros módulos, e dê uma olhada na wiki.",
+        "NoteDiscord": "Tem uma sugestão ou encontrou um bug? Me conte no canal do Discord."
       },
       "SocketBehaviorMenu": {
         "Name": "Configurações de soquetes",
