@@ -5,8 +5,9 @@
  *
  * `occurrence` is what the source already knows: `i`/`x` + the gem instance
  * (insertion, extraction), the hit point stamp + `d|h|z`, or `r` + the rest
- * token + `s|l`. The host item's UUID is part of it: one rest on an actor with
- * two copies of a socketed item (the same gem instance) is two runs, and SC
+ * token + `s|l`, or the combatant's turn position and event. The host item's
+ * UUID is part of it: one rest on an actor with two copies of a socketed
+ * item (the same gem instance) is two runs, and SC
  * Resources keys its ledger by actor and key. Each component is hashed at a
  * fixed width, so nothing is cut and the key always fits SC Resources' event
  * key (64, `[A-Za-z0-9_-]`) and operation id (96, `[A-Za-z0-9_:-]`) patterns.
@@ -33,6 +34,10 @@ export function consequenceKey({ occurrence, hostUuid = "", gemInstanceId, autom
 export const insertionOccurrence = (gemInstanceId) => `i${gemInstanceId ?? ""}`;
 export const extractionOccurrence = (gemInstanceId) => `x${gemInstanceId ?? ""}`;
 export const restOccurrence = (token, restType) => `r${token ?? ""}${restType === "long" ? "l" : "s"}`;
+/** One combatant's turn starting or ending, at one point of its combat. */
+export const turnKey = ({ combatId, round, turn }, combatant, event) => (
+  `t${combatId}:${round}:${turn}:${combatant.id}:${event}`
+);
 export const hitPointOccurrence = (stampKey, suffix) => `${stampKey ?? ""}${suffix ?? ""}`;
 
 /**

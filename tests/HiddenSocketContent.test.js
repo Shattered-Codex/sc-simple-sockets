@@ -23,6 +23,8 @@ class Item {
     const activity = (id, flags = {}) => ({ id, flags, name: id, canUse: true, canConfigure: true, item: this, use: async (...args) => ({ id, args }) });
     this.system = { identified: true, activities: new TestCollection([["secret", activity("secret", source)], ["attack", activity("attack")]]) };
     this.effects = new TestCollection([["secret", { id: "secret", flags: source, disabled: false, parent: this }], ["visible", { id: "visible", parent: this }], ["excluded", { id: "excluded", parent: this }]]);
+    // As Foundry defines the collections of a document.
+    Object.defineProperty(this, "effects", { writable: false, configurable: false });
   }
   getFlag(module, key) { return this.flags[module]?.[key]; }
   async use(...args) { originalUses++; return { original: true, args }; }
@@ -152,6 +154,17 @@ test("Tidy uses its actual counting callback, including its own filters", () => 
   assert.equal(item.effects.size, 3);
   game.user.isGM = true;
   assert.equal(context.tabs[0].itemCount({ document: item }), 2);
+});
+
+test("a player's Effects tab counts a weapon without sockets, with and without effects", () => {
+  const item = new Item();
+  item.flags = {};
+  // Tidy's own callback; an error in it removes the tab.
+  const context = { tabs: [{ id: "effects", itemCount: (ctx) => Array.from(ctx.document?.effects ?? []).length }] };
+  Content.filterTidyContext(item, context);
+  assert.equal(context.tabs[0].itemCount({ document: item }), 3);
+  for (const id of ["secret", "visible", "excluded"]) item.effects.delete(id);
+  assert.equal(context.tabs[0].itemCount({ document: item }), 0);
 });
 
 test("counter reevaluation handles equal raw numbers after deleting a visible activity", () => {

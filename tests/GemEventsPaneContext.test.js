@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, test } from "node:test";
+import Handlebars from "handlebars";
+import { JSDOM } from "jsdom";
 
 import { buildGemEventsPaneContext, looksLikeUuid, timeLeft } from "../scripts/core/ui/gemEventsPaneContext.js";
 import { clearFoundryStubs, installFoundryStubs } from "./support/foundryStubs.js";
@@ -297,10 +300,36 @@ describe("gem automations pane context", () => {
     assert.equal(free.resourceId, "homebrew-pool");
     assert.equal(free.summary, "Add 1 to homebrew-pool");
 
+    assert.deepEqual([free.requireMax, free.requireMaxLabel], [false, "Only if it has a maximum"]);
+    const strict = { ...typed, requireMax: true };
+    assert.equal(edit(viewModel({ catalog: catalog({ sc }), automations: [automation({ consequences: [strict] })] })).automations[0].consequences[0].requireMax, true);
+
     const noOps = { ...sc, resourceOps: [] };
     const [off] = edit(viewModel({ catalog: catalog({ sc: noOps }), automations: [automation({ consequences: [typed] })] })).automations[0].consequences;
     assert.equal(off.resourceDisabled, true);
     assert.equal(off.resourceReason, "This SC Resources version can't do this");
+  });
+
+  test("each maximum checkbox references its own description across rows and open panes", () => {
+    const render = Handlebars.compile(readFileSync(new URL("../templates/gem-events/events-pane-consequence.hbs", import.meta.url), "utf8"));
+    const sc = { active: true, resourceOps: ["add"] };
+    const resource = { id: "resource", type: "resource", resourceId: "fury", operation: "add", value: "1" };
+    const vm = viewModel({ catalog: catalog({ sc }), automations: [automation({ consequences: [resource, resource] })] });
+    const html = ["first-pane", "second-pane"].flatMap((hintPrefix) =>
+      edit(vm, { hintPrefix }).automations[0].consequences.map((row) => render(row)));
+    const dom = new JSDOM(html.join(""));
+    try {
+      const { document } = dom.window;
+      const checkboxes = [...document.querySelectorAll('[data-gem-field="requireMax"]')];
+      const ids = checkboxes.map((checkbox) => checkbox.getAttribute("aria-describedby"));
+      assert.equal(ids.length, 4);
+      assert.equal(new Set(ids).size, 4);
+      for (const id of ids) {
+        assert.equal(document.getElementById(id)?.textContent, "Does nothing when the character lacks this resource or it has no maximum.");
+      }
+    } finally {
+      dom.window.close();
+    }
   });
 
   test("damage rows group damage and healing, keep an unknown type selectable, and say what they do", () => {

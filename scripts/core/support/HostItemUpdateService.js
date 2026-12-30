@@ -1,24 +1,39 @@
 import { Constants } from "../Constants.js";
-import { ItemSheetSync } from "./ItemSheetSync.js";
 
 export class HostItemUpdateService {
-  static resolve(hostItem) {
-    const item = ItemSheetSync.resolve(hostItem);
+  /** The live document of `item` (an embedded gem copy resolves to its host), or `item` itself when there is none. */
+  static resolve(item) {
     if (!item?.id) {
       return item ?? null;
     }
 
-    const actorItem = item.actor?.items?.get?.(item.id);
-    if (actorItem) {
-      return actorItem;
+    const root = HostItemUpdateService.#resolveRootItem(item);
+    return HostItemUpdateService.#resolveByUuid(root?.uuid)
+      ?? root?.parent?.items?.get?.(root.id)
+      ?? root?.actor?.items?.get?.(root.id)
+      ?? game?.items?.get?.(root.id)
+      ?? root
+      ?? item;
+  }
+
+  /**
+   * Like `resolve`, for a write that waited: null once an actor's item is gone
+   * with its actor or token, instead of the document that was left behind.
+   */
+  static resolveExisting(item) {
+    const root = item?.id ? HostItemUpdateService.#resolveRootItem(item) : null;
+    const actor = root?.parent?.documentName === "Actor" ? root.parent : root?.actor;
+    if (!actor) {
+      return HostItemUpdateService.resolve(item);
     }
 
-    const worldItem = game?.items?.get?.(item.id);
-    if (worldItem) {
-      return worldItem;
-    }
-
-    return item;
+    const token = actor.token;
+    const owner = token ?? actor;
+    const collection = token?.parent?.tokens ?? owner.collection;
+    const current = typeof collection?.get === "function" ? collection.get(owner.id) : owner;
+    // A reassigned or reset token can still leave the old actor and items reachable.
+    if (!current || (token && current.actor !== actor)) return null;
+    return (token ? actor : current).items?.get?.(root.id) ?? null;
   }
 
   static async update(hostItem, data, options = {}) {
@@ -68,5 +83,40 @@ export class HostItemUpdateService {
       }
       throw error;
     }
+  }
+
+  static #resolveRootItem(item) {
+    let current = item ?? null;
+    const visited = new Set();
+
+    while (current?.documentName === "Item" && current?.parent?.documentName === "Item") {
+      const key = current.uuid ?? current.id ?? null;
+      if (key && visited.has(key)) {
+        break;
+      }
+      if (key) {
+        visited.add(key);
+      }
+      current = current.parent;
+    }
+
+    return current ?? item ?? null;
+  }
+
+  static #resolveByUuid(uuid) {
+    if (typeof uuid !== "string" || !uuid.length) {
+      return null;
+    }
+
+    try {
+      const syncResolved = typeof fromUuidSync === "function" ? fromUuidSync(uuid, { strict: false }) : null;
+      if (syncResolved?.documentName === "Item") {
+        return syncResolved;
+      }
+    } catch {
+      // Fall through to collection lookups.
+    }
+
+    return null;
   }
 }

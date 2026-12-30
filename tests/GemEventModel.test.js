@@ -87,11 +87,12 @@ describe("gem event model: grants, automations and validation", () => {
       ["type:grant-duplicate:error"]);
   });
 
-  test("automations: unavailable events, limits only on hit points, several of one event, and the regrant rules", () => {
+  test("automations: limits only on hit points, several of one event, and the regrant rules", () => {
     const withGrant = (...rest) => config(automation("in", "inserted", [grant()]), ...rest);
     const validate = (events) => codes(GemEventSchema.validate(events, gem(events)));
 
-    assert.deepEqual(validate(withGrant(automation("t", "turnStart", [{ id: "r", type: "regrant" }]))), ["event:event-unavailable:error", "type:regrant-socketed-only:error"]);
+    assert.deepEqual(validate(withGrant(automation("t", "turnStart", [{ id: "r", type: "regrant" }]))), []);
+    assert.deepEqual(validate(withGrant(automation("t", "extracted", [{ id: "r", type: "regrant" }]))), ["type:regrant-socketed-only:error"]);
     // Two automations of one event are fine (CR-6 decision 2).
     assert.deepEqual(validate(withGrant(automation("a", "longRest", [{ id: "r", type: "regrant" }]), automation("b", "longRest", [{ id: "r", type: "regrant" }]))), []);
     assert.deepEqual(validate(withGrant(automation("s", "shortRest", [{ id: "r", type: "regrant" }, { id: "r2", type: "regrant" }]))), ["type:regrant-duplicate:error"]);
@@ -153,6 +154,7 @@ describe("gem event model: grants, automations and validation", () => {
     );
     assert.deepEqual(GemEventSchema.automationMarker(events), [
       { event: "damageTaken", automationId: "a", limit: "oncePerTurn" },
+      { event: "turnStart", automationId: "d", limit: "every" },
       { event: "damageTaken", automationId: "e", limit: "every", rounds: true }
     ]);
   });
@@ -342,15 +344,16 @@ describe("gem event model: grants, automations and validation", () => {
     });
   });
 
-  test("the catalog lists groups, with turn events not available yet", () => {
+  test("the catalog lists groups, every event available", () => {
     const list = GemEventCatalog.list();
     assert.deepEqual(list.map((entry) => `${entry.group}:${entry.id}:${entry.available}`), [
       "socket:inserted:true", "socket:extracted:true",
       "rest:shortRest:true", "rest:longRest:true", "hp:damageTaken:true", "hp:healed:true", "hp:droppedToZero:true",
-      "turn:turnStart:false", "turn:turnEnd:false"
+      "turn:turnStart:true", "turn:turnEnd:true"
     ]);
     assert.equal(list[2].label, "Short rest");
-    assert.equal(list[7].reason, "comingSoon");
+    assert.deepEqual(list.filter((entry) => GemEventCatalog.isWhileSocketed(entry.id)).map((entry) => entry.group), ["rest", "rest", "hp", "hp", "hp", "turn", "turn"]);
+    assert.equal(GemEventCatalog.isHitPoints("turnStart"), false);
     assert.equal(GemEventCatalog.isHitPoints("healed"), true);
     assert.equal(GemEventCatalog.isHitPoints("longRest"), false);
     assert.deepEqual(GemEventCatalog.LIMITS, { automations: 20, consequences: 20 });

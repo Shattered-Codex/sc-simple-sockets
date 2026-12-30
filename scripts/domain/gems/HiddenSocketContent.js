@@ -104,12 +104,14 @@ export class HiddenSocketContent {
       get: (target, key) => key === "activities"
         ? this.#collectionView(target.activities, item, "activity") : Reflect.get(target, key, target)
     });
-    return new Proxy(item, {
-      get: (target, key) => {
+    // Foundry locks `effects` on the document, and a proxy of the document itself
+    // may not return another value for it: the proxy is of an object that inherits.
+    return new Proxy(Object.create(item), {
+      get: (_target, key) => {
         if (key === "system") return system;
-        if (key === "effects") return this.#collectionView(target.effects, item, "effect");
-        const value = Reflect.get(target, key, target);
-        return typeof value === "function" ? value.bind(target) : value;
+        if (key === "effects") return this.#collectionView(item.effects, item, "effect");
+        const value = Reflect.get(item, key, item);
+        return typeof value === "function" ? value.bind(item) : value;
       }
     });
   }

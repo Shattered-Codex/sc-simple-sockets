@@ -49,6 +49,55 @@ describe("ScResourcesBridge", () => {
     assert.equal(ScResourcesBridge.depthOf({}), 0);
   });
 
+  test("requireMax changes only a resource with a finite maximum; without it nothing asks for one", async () => {
+    const maximums = { bounded: 3, empty: 0, unbounded: null };
+    const changes = [];
+    const reads = [];
+    const api = {
+      add: async (_actor, id, amount) => { changes.push([id, amount]); return { ok: true }; },
+      getMax: (_actor, id) => { reads.push(id); return maximums[id] ?? null; }
+    };
+    withApi(api);
+    const add = (resourceId, extra = {}) => ScResourcesBridge.changeResource({}, { resourceId, operation: "add", amount: 1, operationId: "k", depth: 1, ...extra });
+    assert.equal((await add("bounded", { requireMax: true })).ok, true);
+    assert.equal((await add("empty", { requireMax: true })).ok, true);
+    for (const id of ["unbounded", "missing"]) assert.deepEqual(await add(id, { requireMax: true }), { ok: false, skipped: "resource-no-max" });
+    assert.deepEqual(changes, [["bounded", 1], ["empty", 1]]);
+    reads.length = 0;
+    assert.equal((await add("unbounded")).ok, true);
+    assert.deepEqual(reads, []);
+    // An SC Resources that cannot tell the maximum: skipped, never applied unchecked.
+    withApi({ add: api.add });
+    assert.deepEqual(await add("bounded", { requireMax: true }), { ok: false, skipped: "sc-resources-api-missing" });
+    assert.equal(changes.length, 3);
+  });
+
+  test("requireMax goes with the write: a maximum or a resource gone since the check is a skip, any other refusal is not", async () => {
+    const calls = [];
+    let result;
+    const write = (operation) => async (...args) => { calls.push([operation, ...args]); return result; };
+    withApi({ getMax: () => 5, add: write("add"), subtract: write("subtract"), set: write("set") });
+    const actor = { uuid: "Actor.a" };
+    const options = { cause: { depth: 1 }, reason: "sc-simple-sockets:gem-event", operationId: "k" };
+    for (const operation of ["add", "subtract", "set"]) {
+      const change = (extra) => ScResourcesBridge.changeResource(actor, { resourceId: "mana", operation, amount: 1, operationId: "k", depth: 1, ...extra });
+      calls.length = 0;
+      for (const reason of ["no-maximum", "not-found"]) {
+        result = { ok: false, reason };
+        assert.deepEqual(await change({ requireMax: true }), { ok: false, skipped: ScResourcesBridge.SKIP_NO_MAX });
+        // Without the requirement the same refusal stays a refusal.
+        assert.deepEqual(await change(), { ok: false, result });
+      }
+      result = { ok: false, reason: "permission" };
+      assert.deepEqual(await change({ requireMax: true }), { ok: false, result });
+      result = { ok: true };
+      assert.deepEqual(await change({ requireMax: true }), { ok: true, result });
+      const strict = [operation, actor, "mana", 1, { ...options, requireMax: true }];
+      const plain = [operation, actor, "mana", 1, options];
+      assert.deepEqual(calls, [strict, plain, strict, plain, strict, strict]);
+    }
+  });
+
   test("keys fit SC Resources' event key and operation id, stable per occurrence and distinct between occurrences", () => {
     const parts = { occurrence: "stampd", hostUuid: "Actor.hero.Item.staff", gemInstanceId: "instance-1", automationId: "auto1", consequenceId: "c1" };
     const key = consequenceKey(parts);

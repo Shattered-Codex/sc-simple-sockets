@@ -8,7 +8,6 @@ import { SocketSlot } from "../model/SocketSlot.js";
 import { ModuleSettings } from "../settings/ModuleSettings.js";
 import { SocketLimitService } from "./SocketLimitService.js";
 import { SocketSlotConfigService } from "./SocketSlotConfigService.js";
-import { ItemSheetSync } from "../support/ItemSheetSync.js";
 import { DebugTrace } from "../support/DebugTrace.js";
 import { HostItemUpdateService } from "../support/HostItemUpdateService.js";
 import { HostOperationQueue } from "../support/HostOperationQueue.js";
@@ -130,11 +129,13 @@ export class SocketService {
    *   (the grant now) and `data.temporaryNames` on success.
    */
   static async commitGemGrants(hostItem, idx, change, options = {}) {
-    if (!GemEventPromptService.canRequest(SocketService.#resolveHostItem(hostItem), game.user)) {
+    const current = HostItemUpdateService.resolveExisting(hostItem);
+    if (!current) return SocketService.#buildResult({ success: false, changed: false, reason: "slot-changed" });
+    if (!GemEventPromptService.canRequest(current, game.user)) {
       return SocketService.#buildResult({ success: false, changed: false, reason: "permission-denied" });
     }
-    return SocketService.#enqueueHostOperation(hostItem, (currentHostItem) => (
-      SocketService.#commitGemGrants(currentHostItem, idx, change ?? {}, options)
+    return HostOperationQueue.enqueue(current, () => (
+      SocketService.#commitGemGrants(HostItemUpdateService.resolveExisting(current), idx, change ?? {}, options)
     ));
   }
 
@@ -1941,7 +1942,7 @@ export class SocketService {
   }
 
   static #resolveHostItem(hostItem) {
-    return ItemSheetSync.resolve(hostItem);
+    return HostItemUpdateService.resolve(hostItem);
   }
 
   /** Whether the current user may perform every one of the given socket actions. */

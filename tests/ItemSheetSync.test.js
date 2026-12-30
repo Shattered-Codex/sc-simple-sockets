@@ -30,22 +30,6 @@ describe("ItemSheetSync", () => {
     assert.equal(ItemSheetSync.hasSocketUpdate({ name: "Sword" }), false);
   });
 
-  test("resolves embedded items from actor collections", () => {
-    const actor = createTestActor({
-      items: [{ id: "host-1", name: "Sword", type: "weapon", includeActivitiesField: true }]
-    });
-
-    const detached = {
-      id: "host-1",
-      uuid: "Item.host-1",
-      actor,
-      parent: actor,
-      documentName: "Item"
-    };
-
-    assert.equal(ItemSheetSync.resolve(detached), actor.items.get("host-1"));
-  });
-
   test("refreshes matching open sheets with force render", () => {
     const actor = createTestActor({
       items: [{ id: "host-1", name: "Sword", type: "weapon", includeActivitiesField: true }]

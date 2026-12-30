@@ -29,6 +29,7 @@
         "ResourceAdd": "Adds {formula} to {resource}",
         "ResourceSubtract": "Subtracts {formula} from {resource}",
         "ResourceSet": "Sets {resource} to {formula}",
+        "ResourceRequireMax": "{sentence}, only if it has a maximum",
         "UnknownConsequence": "Unknown consequence",
         "EffectGem": "Applies {name} through the host item while the gem is socketed",
         "EffectActor": "Applies {name} to the bearer for the effect's own duration"
@@ -109,9 +110,9 @@
         "droppedToZero": "Drops to 0 hit points",
         "droppedToZeroHint": "The bearer falls to 0 hit points. {amount} is the hit points it had before.",
         "turnStart": "Starts its turn",
-        "turnStartHint": "Coming soon.",
+        "turnStartHint": "The bearer's turn starts in combat.",
         "turnEnd": "Ends its turn",
-        "turnEndHint": "Coming soon.",
+        "turnEndHint": "The bearer's turn ends in combat.",
         "inserted": "Inserted",
         "insertedHint": "The gem goes into a socket.",
         "extracted": "Extracted",
@@ -422,7 +423,7 @@
         "UntilLongRest": "Until the next long rest",
         "Rounds": {
           "Label": "Rounds",
-          "Hint": "Ends after {rounds} rounds of combat, on extraction, or right away out of combat. A long rest also ends “until the next short rest”.",
+          "Hint": "Ends after {rounds} rounds of combat at the start of a new round. It also ends when combat ends or the gem is extracted. Outside combat it ends immediately. A long rest also ends “until the next short rest”.",
           "Fewer": "Fewer rounds",
           "More": "More rounds",
           "Value": "{rounds} rounds"
@@ -543,7 +544,7 @@
         "event-unavailable": "This event is not available yet. Choose another one.",
         "consequence-limit": "Up to {max} consequences per automation.",
         "grant-only-inserted": "A grant only works when the gem is inserted.",
-        "regrant-socketed-only": "Re-picking only works while the gem is socketed: after rests or hit point changes.",
+        "regrant-socketed-only": "Re-picking only works while the gem is socketed: after rests, hit point changes or turns.",
         "temp-not-extracted": "A temporary grant does not work when the gem is extracted.",
         "temp-exists": "This automation already has a temporary grant.",
         "effect-missing": "Create the effect, or drop one here.",
@@ -752,7 +753,9 @@
             "add": "Add {amount} to {resource}",
             "subtract": "Subtract {amount} from {resource}",
             "set": "Set {resource} to {amount}"
-          }
+          },
+          "RequireMax": "Only if it has a maximum",
+          "RequireMaxHint": "Does nothing when the character lacks this resource or it has no maximum."
         },
         "ReferenceRefused": "{uuid} is not something this consequence can use.",
         "Damage": {

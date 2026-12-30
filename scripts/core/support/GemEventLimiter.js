@@ -3,7 +3,7 @@ import { hostInstanceKey } from "../../domain/gems/events/gemEventKeys.js";
 /**
  * In-memory anti-spam for hit point automations, on the executor
  * (architecture.md §18.5, §19.2). Nothing is written to any document:
- * - each hit point event runs once (`firstTime`), keys kept 60 s and capped;
+ * - each hit point event or turn runs once (`firstTime`), keys kept 60 s and capped;
  * - `oncePerRound` / `oncePerTurn` allow one run per host item, gem
  *   instance and automation in the round or turn the event happened in
  *   (a duplicated item, or two tokens of one base actor, carry the same

@@ -10,6 +10,7 @@ import { DialogHelper } from "../../helpers/DialogHelper.js";
 import { ModuleSettings } from "../settings/ModuleSettings.js";
 import { buildSocketLayoutContext } from "../helpers/socketLayout.js";
 import { canUserSeeSlot } from "../helpers/socketSlotConfig.js";
+import { HostItemUpdateService } from "../support/HostItemUpdateService.js";
 import { ItemSheetSync } from "../support/ItemSheetSync.js";
 import { DebugTrace } from "../support/DebugTrace.js";
 
@@ -91,7 +92,7 @@ export class TidySocketTabHandler {
 
   /** Update the filled/total counter badge on the socket tab anchor. */
   static updateCounter(sheet) {
-    const item = ItemSheetSync.resolve(sheet?.item);
+    const item = HostItemUpdateService.resolve(sheet?.item);
     if (!item) return;
 
     const slots = SocketService.getSlots(item);
@@ -139,7 +140,7 @@ export class TidySocketTabHandler {
           event.preventDefault();
           DebugTrace.log("tidy-socket-tab.action.addSocketSlot", {
             sheet: DebugTrace.describeApp(sheet),
-            item: DebugTrace.describeItem(ItemSheetSync.resolve(sheet?.item))
+            item: DebugTrace.describeItem(HostItemUpdateService.resolve(sheet?.item))
           });
           await SocketService.addSlot(ItemSheetSync.syncSheetDocument(sheet, sheet.item));
           await TidySocketTabHandler.refresh(root, sheet);
@@ -208,7 +209,7 @@ export class TidySocketTabHandler {
     await SocketService.removeGem(item, idx);
     DebugTrace.log("tidy-socket-tab.action.removeGemFromSlot", {
       sheet: DebugTrace.describeApp(sheet),
-      item: DebugTrace.describeItem(ItemSheetSync.resolve(sheet?.item)),
+      item: DebugTrace.describeItem(HostItemUpdateService.resolve(sheet?.item)),
       slotIndex: idx
     });
     await TidySocketTabHandler.refresh(root, sheet);
@@ -252,7 +253,7 @@ export class TidySocketTabHandler {
     await SocketSlotConfigService.toggleHidden(ItemSheetSync.syncSheetDocument(sheet, sheet.item), idx);
     DebugTrace.log("tidy-socket-tab.action.toggleSocketSlotVisibility", {
       sheet: DebugTrace.describeApp(sheet),
-      item: DebugTrace.describeItem(ItemSheetSync.resolve(sheet?.item)),
+      item: DebugTrace.describeItem(HostItemUpdateService.resolve(sheet?.item)),
       slotIndex: idx
     });
     await TidySocketTabHandler.refresh(root, sheet);

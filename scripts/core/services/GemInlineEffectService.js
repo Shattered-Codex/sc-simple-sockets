@@ -3,7 +3,7 @@ import { SocketStore } from "../SocketStore.js";
 import { ScResourcesBridge } from "../integrations/sc-resources/ScResourcesBridge.js";
 import { GemEventSequencer } from "../support/GemEventSequencer.js";
 import { HostOperationQueue } from "../support/HostOperationQueue.js";
-import { ItemSheetSync } from "../support/ItemSheetSync.js";
+import { HostItemUpdateService } from "../support/HostItemUpdateService.js";
 import { GemConsequenceModel } from "../../domain/gems/events/GemConsequenceModel.js";
 
 /**
@@ -165,7 +165,7 @@ export class GemInlineEffectService {
   static async #applyToHost(hostItem, consequence, { actor, gemInstanceId, automationId, depth }) {
     if (!hostItem) return { ok: false, skipped: "gem-gone" };
     return HostOperationQueue.enqueue(hostItem, async () => {
-      const host = ItemSheetSync.resolve(hostItem) ?? hostItem;
+      const host = HostItemUpdateService.resolve(hostItem) ?? hostItem;
       const slotIndex = SocketStore.peekSlots(host).findIndex((slot) => slot?._gemInstanceId === gemInstanceId);
       if (slotIndex < 0) return { ok: false, skipped: "gem-gone" };
       const copies = (host.effects?.contents ?? []).filter((effect) => {
@@ -253,7 +253,7 @@ export class GemInlineEffectService {
 
   static async #removeFromHost(hostItem, mine, depth) {
     return HostOperationQueue.enqueue(hostItem, async () => {
-      const host = ItemSheetSync.resolve(hostItem) ?? hostItem;
+      const host = HostItemUpdateService.resolve(hostItem) ?? hostItem;
       const targets = (host.effects?.contents ?? []).filter((effect) => mine(GemInlineEffectService.hostMarkOf(effect)));
       return GemInlineEffectService.#delete(host, targets, depth);
     });

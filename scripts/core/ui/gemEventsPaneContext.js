@@ -79,16 +79,17 @@ const OUTCOMES_SHOWN_ALONE = new Set(["skipped-unavailable"]);
  * @param {object} [viewer]
  * @param {boolean} [viewer.isGM]
  * @param {string} [viewer.hostName]  Name of the host item, for the socketed banner.
+ * @param {string} [viewer.hintPrefix]  Unique prefix for this rendered pane's descriptions.
  * @param {Iterable<string>} [viewer.open]  Ids of the cards this sheet keeps open.
  */
-export function buildGemEventsPaneContext(vm, { isGM = false, hostName = "", open = [] } = {}) {
+export function buildGemEventsPaneContext(vm, { isGM = false, hostName = "", open = [], hintPrefix = "sc-sockets-gem-hint" } = {}) {
   if (!vm || vm.mode === "hidden") return hiddenContext();
 
   const isSocketedCopy = Boolean(vm.isSocketedCopy);
   const canEdit = vm.canEdit === true && !isSocketedCopy;
   const catalog = normalizeCatalog(vm.catalog);
   const openIds = new Set(open ?? []);
-  const view = { canEdit, readOnly: !canEdit, isGM, isSocketedCopy, vm, catalog, openIds };
+  const view = { canEdit, readOnly: !canEdit, isGM, isSocketedCopy, vm, catalog, openIds, hintPrefix };
 
   const all = Array.isArray(vm.automations) ? vm.automations : [];
   const automations = all
@@ -228,7 +229,7 @@ function buildAutomation(source, index, total, view) {
   const limit = EVENT_LIMITS.includes(source?.limit) ? source.limit : "every";
   const meta = event ? (EVENT_META[event] ?? NEW_EVENT) : NEW_EVENT;
   const title = event ? gemEventLabel(`Event.Title.${event}`, { event: eventLabel(event, view.catalog) }) : gemEventLabel("Automation.New");
-  const automationView = { ...view, event, isHp, consequences: allConsequences };
+  const automationView = { ...view, event, isHp, consequences: allConsequences, hintPrefix: `${view.hintPrefix}-${index}` };
 
   const consequences = allConsequences
     .filter((consequence) => view.canEdit || view.isGM || !hasErrors(problemsOf(consequence)))
@@ -296,7 +297,7 @@ function buildChips(source, { enabled, anyErrors, isHp, limit, consequences, vie
 
 /**
  * The event select, grouped as the catalog groups it. An event that is not
- * available yet (turn events) stays listed and disabled; a stored event the
+ * available stays listed and disabled; a stored event the
  * catalog does not know stays selected, so the select never shows a value
  * that is not saved.
  */
@@ -427,6 +428,7 @@ function buildConsequence(source, position, view) {
     chip: fields.chip || label,
     canEdit: view.canEdit,
     readOnly: view.readOnly,
+    ...(view.canEdit && type === "resource" ? { requireMaxHintId: `${view.hintPrefix}-${position}` } : {}),
     hasError: view.canEdit && errors,
     hasWarning: view.canEdit && !errors && problems.length > 0,
     problem: view.canEdit && shownProblem ? gemEventProblemMessage(shownProblem) : "",
@@ -663,6 +665,9 @@ function buildFields(type, source, view) {
         amountLabel: gemEventLabel("Consequence.Resource.Amount"),
         formulaPlaceholder: gemEventLabel("Consequence.Resource.Placeholder"),
         formulaHint: gemEventLabel("Consequence.Formula.Hint"),
+        requireMax: source?.requireMax === true,
+        requireMaxLabel: gemEventLabel("Consequence.Resource.RequireMax"),
+        requireMaxHint: gemEventLabel("Consequence.Resource.RequireMaxHint"),
         resourceDisabled: !usable,
         resourceReason: usable ? "" : gemEventLabel(catalog.sc.active ? "Reason.sc-resources-api-missing" : "Reason.needs-sc-resources"),
         summary: gemEventLabel(`Consequence.Resource.Summary.${operation}`, { amount, resource }),
