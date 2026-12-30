@@ -4,10 +4,11 @@
  *
  * - `onStartTurn` / `onEndTurn`: what another module does inside the phase.
  * - `recoverNative`: one combatant's recovery; answering false cancels it.
- * - `notify`: dnd5e's `dnd5e.postCombatRecovery` hook.
+ * - `call`: dnd5e's hooks. One combatant's recovery passes the same periods
+ *   list to all of them, and its first one fires as the types are read.
  */
 export function createCombatClass({
-  onStartTurn = async () => {}, onEndTurn = async () => {}, recoverNative = async () => {}, notify = () => {}
+  onStartTurn = async () => {}, onEndTurn = async () => {}, recoverNative = async () => {}, call = () => {}
 } = {}) {
   return class Combat {
     async _manageTurnEvents() {
@@ -36,10 +37,16 @@ export function createCombatClass({
     async _recoverUses(types) {
       for (const combatant of this.combatants) {
         if (combatant.isDefeated) continue;
-        const periods = Object.keys(types).filter((period) => types[period] === true || types[period] === combatant);
-        if (!periods.length || await recoverNative(combatant, periods) === false) continue;
-        notify(combatant, periods);
+        const periods = Object.entries(types).filter(([, value]) => value === true || value === combatant).map(([period]) => period);
+        if (periods.length) await this.recoverCombatUses(combatant, periods);
       }
+    }
+
+    /** `Combatant#recoverCombatUses`, which a macro may also call on its own. */
+    async recoverCombatUses(combatant, periods) {
+      call("dnd5e.preCombatRecovery", combatant, periods);
+      if (await recoverNative(combatant, periods) === false) return;
+      call("dnd5e.postCombatRecovery", combatant, periods);
     }
   };
 }

@@ -9,8 +9,10 @@ export class Dnd5eCombatLifecycle {
   static #installed = new WeakSet();
   /** Combat → phases whose callback or native recovery is still running. */
   static #phases = new WeakMap();
-  /** Combat → settles once every phase recovery started so far has ended. */
-  static #recoveries = new WeakMap();
+  /** The phase whose types dnd5e read last, with them: it may be starting a combatant's recovery. */
+  static #starting = null;
+  /** Periods list of one combatant's recovery, the same in all of dnd5e's hooks → its phase. */
+  static #phaseOf = new WeakMap();
   static #transitions = new WeakMap();
 
   static install(CombatClass, preparePhase) {
@@ -33,33 +35,27 @@ export class Dnd5eCombatLifecycle {
     this.#wrap(prototype, "_recoverUses", function (wrapped, ...args) {
       return Dnd5eCombatLifecycle.#recoverUses(this, wrapped, args);
     });
+    Hooks.on("dnd5e.preCombatRecovery", (combatant, periods) => {
+      const { phase, types } = this.#starting ?? {};
+      this.#starting = null;
+      // The types are also read for a combatant with nothing to recover: what
+      // starts next may be another recovery, such as initiative.
+      const own = Object.keys(types ?? {}).filter((period) => types[period] === true || types[period] === combatant);
+      if (phase && own.join() === periods.join()) this.#phaseOf.set(periods, phase);
+    });
     this.#installed.add(prototype);
   }
 
   /**
    * Take successful native recovery notifications of the combatants a tracked
-   * phase orders. Every other recovery stays with the caller.
-   *
-   * dnd5e's hook does not say which phase it belongs to: `#recoverUses` lets
-   * only one phase with ordered combatants recover at a time. A phase takes
-   * each combatant's recovery once; another one like it stays with the caller.
+   * phase orders, one for each. Every other recovery stays with the caller.
    */
   static collectRecovery(combatant, periods) {
-    const phases = Array.from(this.#phases.get(combatant?.combat ?? combatant?.parent) ?? []);
-    const phase = phases.find(({ recovering, recoveries }) => recovering && recoveries.has(combatant.id));
-    const recovery = phase?.recoveries.get(combatant.id);
-    if (!recovery || recovery.taken) return false;
-    const expected = phase.kind === "turnStart" && phase.combatant !== combatant ? "turn" : phase.kind;
-    if (this.#recoveryKind(periods) !== expected) return false;
-    recovery.taken = true;
+    const recovery = this.#phaseOf.get(periods)?.recoveries.get(combatant?.id);
+    if (!recovery || recovery.settled) return false;
+    recovery.settled = true;
     recovery.resolve(periods);
     return true;
-  }
-
-  /** What a recovery is for, or null when no single phase gives these periods (the end of a combat). */
-  static #recoveryKind(periods) {
-    if (!periods?.includes || (periods.includes("turnStart") && periods.includes("turnEnd"))) return null;
-    return ["turnStart", "turnEnd", "round", "turn"].find((kind) => periods.includes(kind)) ?? null;
   }
 
   static async #manageTransitions(combat, wrapped, args) {
@@ -98,7 +94,7 @@ export class Dnd5eCombatLifecycle {
   static #onPhase(combat, kind, wrapped, args, preparePhase) {
     const combatant = kind === "round" ? null : args[0];
     const state = kind === "round" ? args[0] : args[1];
-    const phase = { kind, combatant, recoveries: new Map(), native: null, recovering: false };
+    const phase = { kind, combatant, recoveries: new Map(), native: null };
     const phases = this.#phases.get(combat) ?? new Set();
     this.#phases.set(combat, phases.add(phase));
     // Never queue these calls: another module may await a companion's turn from
@@ -107,7 +103,10 @@ export class Dnd5eCombatLifecycle {
     // Defeated combatants and cancelled recoveries do not emit a hook.
     void calling.then(() => phase.native, () => phase.native).then(() => {
       phases.delete(phase);
-      for (const recovery of phase.recoveries.values()) recovery.resolve(null);
+      for (const recovery of phase.recoveries.values()) {
+        recovery.settled = true;
+        recovery.resolve(null);
+      }
     });
     try {
       const recoveryFor = (id) => phase.recoveries.get(id)?.promise;
@@ -135,31 +134,38 @@ export class Dnd5eCombatLifecycle {
     });
   }
 
-  /**
-   * dnd5e's recoveries run as it starts them. Only a phase that orders gem work
-   * waits for the phase recoveries before it, so each notice is its own.
-   */
+  /** dnd5e's recovery always runs as it starts it; a phase that orders gem work only learns which ones are its own. */
   static #recoverUses(combat, wrapped, args) {
-    const [types] = args;
+    this.#starting = null;
+    const [types, ...rest] = args;
     const phase = Array.from(this.#phases.get(combat) ?? []).find((candidate) => (
       !candidate.native && types?.[candidate.kind] === (candidate.kind === "round" ? true : candidate.combatant)
     ));
     if (!phase) return wrapped.apply(combat, args);
 
-    const recover = () => {
-      phase.recovering = true;
-      return wrapped.apply(combat, args);
-    };
-    const earlier = this.#recoveries.get(combat);
-    const native = earlier && phase.recoveries.size ? earlier.then(recover) : recover();
+    const native = wrapped.apply(combat, phase.recoveries.size ? [this.#marked(types, phase), ...rest] : args);
     phase.native = Promise.resolve(native).catch((error) => {
       console.error(`[${Constants.MODULE_ID}] dnd5e combat recovery failed:`, error);
-    }).then(() => { phase.recovering = false; });
-    const all = Promise.all([earlier, phase.native]).then(() => {
-      if (this.#recoveries.get(combat) === all) this.#recoveries.delete(combat);
     });
-    this.#recoveries.set(combat, all);
     return native;
+  }
+
+  /**
+   * dnd5e reads the types for each combatant and starts that combatant's
+   * recovery in the same step. Reading them says which phase it is for.
+   */
+  static #marked(types, phase) {
+    const value = types[phase.kind];
+    return Object.defineProperty({ ...types }, phase.kind, {
+      enumerable: true,
+      get: () => {
+        const mark = { phase, types };
+        this.#starting = mark;
+        // Good for this step only: a recovery someone starts later is not the phase's.
+        queueMicrotask(() => { if (this.#starting === mark) this.#starting = null; });
+        return value;
+      }
+    });
   }
 
   static #wrap(prototype, method, wrapper) {
