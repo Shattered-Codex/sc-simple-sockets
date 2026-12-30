@@ -131,6 +131,29 @@ describe("gem consequences: activities", () => {
     assert.deepEqual([created[0].type, created[0].system], ["condition", { level: 2 }]);
   });
 
+  test("a resource whose maximum went away before the write is a quiet skip: no change, no event, no toast", async () => {
+    const pool = { value: 2, max: 5 };
+    const calls = [];
+    game.modules.set("sc-resources", { active: true, api: {
+      getMax: () => pool.max,
+      add: async (_actor, _id, amount, options) => {
+        calls.push(options.requireMax);
+        // The GM's change was ahead of this one in SC Resources' queue.
+        pool.max = null;
+        if (options.requireMax) return { ok: false, reason: "no-maximum" };
+        pool.value += amount;
+        return { ok: true };
+      },
+      events: { emit: async () => { calls.push("event"); return { ok: true }; } }
+    } });
+    const toasts = [];
+    ui.notifications = { warn: (text) => toasts.push(text), error: (text) => toasts.push(text) };
+    const consequence = { id: "r", type: "resource", resourceId: "mana", operation: "add", value: "1", requireMax: true };
+    const context = { actor, event: "shortRest", amount: null, depth: 1, occurrence: "r1", gemInstanceId: "g", automation: { id: "auto" }, hostItem: { uuid: "Actor.hero.Item.staff" } };
+    assert.deepEqual(await GemConsequenceRunner.run(consequence, context), { ok: false, skipped: "resource-no-max" });
+    assert.deepEqual([pool.value, calls, toasts], [2, [true], []]);
+  });
+
   test("formulas read @event.amount and SC Resources' @scEvent.amount", async () => {
     const data = GemConsequenceRunner.rollData({ getRollData: () => ({ prof: 2 }) }, 7);
     assert.deepEqual([data.prof, data.event.amount, data.scEvent.amount], [2, 7, 7]);

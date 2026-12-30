@@ -18,6 +18,8 @@ export class ScResourcesBridge {
   static SKIP_INACTIVE = "needs-sc-resources";
   static SKIP_API_MISSING = "sc-resources-api-missing";
   static SKIP_NO_MAX = "resource-no-max";
+  /** SC Resources' refusals of a write that requires a maximum: the resource has none, or the actor lacks it. */
+  static #NO_MAX_REASONS = new Set(["no-maximum", "not-found"]);
 
   /** The public API while the module is active, or null. */
   static api() {
@@ -80,7 +82,9 @@ export class ScResourcesBridge {
    * treat it as a consequence, and an operation id unique to this
    * occurrence, so a delivery of the same occurrence changes nothing twice.
    * With `requireMax`, a resource without a maximum, or one the actor does
-   * not have, is left alone.
+   * not have, is left alone. SC Resources decides it again as it writes, for a
+   * maximum removed while the change waited; the check here covers versions
+   * that ignore the option.
    */
   static async changeResource(actor, { resourceId, operation, amount, operationId, depth, requireMax = false }) {
     const api = ScResourcesBridge.api();
@@ -91,8 +95,10 @@ export class ScResourcesBridge {
     const result = await api[operation](actor, resourceId, amount, {
       cause: { depth },
       reason: ScResourcesBridge.REASON,
-      operationId
+      operationId,
+      ...(requireMax ? { requireMax } : {})
     });
+    if (requireMax && result?.ok === false && ScResourcesBridge.#NO_MAX_REASONS.has(result.reason)) return { ok: false, skipped: ScResourcesBridge.SKIP_NO_MAX };
     return { ok: result?.ok !== false, result };
   }
 

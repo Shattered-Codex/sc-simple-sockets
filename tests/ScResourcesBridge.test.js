@@ -72,6 +72,32 @@ describe("ScResourcesBridge", () => {
     assert.equal(changes.length, 3);
   });
 
+  test("requireMax goes with the write: a maximum or a resource gone since the check is a skip, any other refusal is not", async () => {
+    const calls = [];
+    let result;
+    const write = (operation) => async (...args) => { calls.push([operation, ...args]); return result; };
+    withApi({ getMax: () => 5, add: write("add"), subtract: write("subtract"), set: write("set") });
+    const actor = { uuid: "Actor.a" };
+    const options = { cause: { depth: 1 }, reason: "sc-simple-sockets:gem-event", operationId: "k" };
+    for (const operation of ["add", "subtract", "set"]) {
+      const change = (extra) => ScResourcesBridge.changeResource(actor, { resourceId: "mana", operation, amount: 1, operationId: "k", depth: 1, ...extra });
+      calls.length = 0;
+      for (const reason of ["no-maximum", "not-found"]) {
+        result = { ok: false, reason };
+        assert.deepEqual(await change({ requireMax: true }), { ok: false, skipped: ScResourcesBridge.SKIP_NO_MAX });
+        // Without the requirement the same refusal stays a refusal.
+        assert.deepEqual(await change(), { ok: false, result });
+      }
+      result = { ok: false, reason: "permission" };
+      assert.deepEqual(await change({ requireMax: true }), { ok: false, result });
+      result = { ok: true };
+      assert.deepEqual(await change({ requireMax: true }), { ok: true, result });
+      const strict = [operation, actor, "mana", 1, { ...options, requireMax: true }];
+      const plain = [operation, actor, "mana", 1, options];
+      assert.deepEqual(calls, [strict, plain, strict, plain, strict, strict]);
+    }
+  });
+
   test("keys fit SC Resources' event key and operation id, stable per occurrence and distinct between occurrences", () => {
     const parts = { occurrence: "stampd", hostUuid: "Actor.hero.Item.staff", gemInstanceId: "instance-1", automationId: "auto1", consequenceId: "c1" };
     const key = consequenceKey(parts);
