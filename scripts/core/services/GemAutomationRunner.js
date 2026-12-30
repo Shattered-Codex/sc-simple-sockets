@@ -9,7 +9,7 @@ import { drawKeys, eligibility, selectionStep, UNAVAILABLE_TEMPORARY } from "../
 import { extractionOccurrence, insertionOccurrence } from "../../domain/gems/events/gemEventKeys.js";
 import { isInstanceHiddenFor } from "../../domain/gems/events/gemEventText.js";
 import { restCounts, restGeneration } from "../../domain/gems/events/gemEventRests.js";
-import { ItemSheetSync } from "../support/ItemSheetSync.js";
+import { HostItemUpdateService } from "../support/HostItemUpdateService.js";
 import { GemConsequenceRunner } from "./GemConsequenceRunner.js";
 import { GemEventIndex } from "./GemEventIndex.js";
 import { GemEventInstanceService } from "./GemEventInstanceService.js";
@@ -403,7 +403,7 @@ export class GemAutomationRunner {
   }
 
   static #currentHost(hostItem) {
-    return ItemSheetSync.resolve(hostItem, { requireExistingEmbedded: true });
+    return HostItemUpdateService.resolveExisting(hostItem);
   }
 
   static #grantNames(slot) {

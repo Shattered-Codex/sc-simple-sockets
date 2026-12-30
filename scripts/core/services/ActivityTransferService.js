@@ -3,7 +3,6 @@ import { Compatibility } from "../support/Compatibility.js";
 import { Constants } from "../Constants.js";
 import { ActivityReferenceRemapper } from "./ActivityReferenceRemapper.js";
 import { HostItemUpdateService } from "../support/HostItemUpdateService.js";
-import { ItemSheetSync } from "../support/ItemSheetSync.js";
 import { Dnd5eActivityCompatibility } from "../support/Dnd5eActivityCompatibility.js";
 
 export class ActivityTransferService {
@@ -27,7 +26,7 @@ export class ActivityTransferService {
   static UPDATE_OPTION_TEMP = "temporaryActivities";
 
   static async applyFromGem(hostItem, slotIndex, gemItem, options = {}) {
-    hostItem = ItemSheetSync.resolve(hostItem);
+    hostItem = HostItemUpdateService.resolve(hostItem);
     if (!hostItem || !gemItem) return;
     if (!ActivityTransferService.#hasActivitiesField(hostItem)) {
       return;
@@ -198,7 +197,7 @@ export class ActivityTransferService {
    * (the sockets) in the same write.
    */
   static async removeCopies(hostItem, removals, options = {}) {
-    hostItem = ItemSheetSync.resolve(hostItem);
+    hostItem = HostItemUpdateService.resolve(hostItem);
     if (!hostItem) return;
     const { extraUpdateData, updateOptions } = ActivityTransferService.#splitUpdateOptions(options);
     const data = { ...extraUpdateData };
@@ -213,7 +212,7 @@ export class ActivityTransferService {
   }
 
   static async removeForSlot(hostItem, slotIndex, options = {}) {
-    hostItem = ItemSheetSync.resolve(hostItem);
+    hostItem = HostItemUpdateService.resolve(hostItem);
     if (!hostItem || !ActivityTransferService.#hasActivitiesField(hostItem)) {
       return;
     }
@@ -289,7 +288,7 @@ export class ActivityTransferService {
    * @returns {object|null} gemData.
    */
   static copySpentUsesToGem(hostItem, slotIndex, gemData) {
-    hostItem = ItemSheetSync.resolve(hostItem);
+    hostItem = HostItemUpdateService.resolve(hostItem);
     const gemActivities = gemData?.system?.activities;
     if (!hostItem || !gemActivities || typeof gemActivities !== "object") {
       return gemData;
@@ -328,7 +327,7 @@ export class ActivityTransferService {
    * @returns {object} Flattened update data; empty when nothing moves.
    */
   static buildSlotRemovalUpdate(hostItem, removedIndex) {
-    hostItem = ItemSheetSync.resolve(hostItem);
+    hostItem = HostItemUpdateService.resolve(hostItem);
     const updateData = {};
     if (!hostItem || !Number.isInteger(removedIndex) || removedIndex < 0) {
       return updateData;
@@ -394,7 +393,7 @@ export class ActivityTransferService {
   }
 
   static async reconcileDerivedActivities(hostItem, _changes = {}, options = {}) {
-    hostItem = ItemSheetSync.resolve(hostItem);
+    hostItem = HostItemUpdateService.resolve(hostItem);
     if (!hostItem || !ActivityTransferService.#hasActivitiesField(hostItem)) {
       return;
     }

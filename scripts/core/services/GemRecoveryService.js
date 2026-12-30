@@ -4,7 +4,7 @@ import { ItemResolver } from "../ItemResolver.js";
 import { GemCriteria } from "../../domain/gems/GemCriteria.js";
 import { GemResourceService } from "../../domain/gems/GemResourceService.js";
 import { HostOperationQueue } from "../support/HostOperationQueue.js";
-import { ItemSheetSync } from "../support/ItemSheetSync.js";
+import { HostItemUpdateService } from "../support/HostItemUpdateService.js";
 import { Dnd5eCombatLifecycle } from "../support/Dnd5eCombatLifecycle.js";
 import { Dnd5eRecoveryCompatibility } from "../support/Dnd5eRecoveryCompatibility.js";
 
@@ -206,7 +206,7 @@ export class GemRecoveryService {
   /** Re-reads the sockets and applies the planned changes to the freshest state. */
   static async #applySlotChanges(hostItem, changes) {
     await GemRecoveryService.#withHostQueue(hostItem, async () => {
-      const current = ItemSheetSync.resolve(hostItem, { requireExistingEmbedded: true });
+      const current = HostItemUpdateService.resolveExisting(hostItem);
       if (!current) return;
       const slots = SocketStore.getSlots(current);
       let changed = false;
@@ -232,7 +232,7 @@ export class GemRecoveryService {
   /** Re-reads the loose gem and applies the planned change, one write at a time. */
   static async #applyItemChange(item, plannedResource, change) {
     await GemRecoveryService.#withHostQueue(item, async () => {
-      const current = ItemSheetSync.resolve(item, { requireExistingEmbedded: true });
+      const current = HostItemUpdateService.resolveExisting(item);
       if (!current) return;
       const fresh = GemResourceService.getGemResource(current);
       if (!fresh || fresh.key !== plannedResource?.key) {

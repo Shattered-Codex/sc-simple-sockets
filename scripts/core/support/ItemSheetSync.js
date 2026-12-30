@@ -1,6 +1,7 @@
 import { Constants } from "../Constants.js";
 import { Compatibility } from "./Compatibility.js";
 import { DebugTrace } from "./DebugTrace.js";
+import { HostItemUpdateService } from "./HostItemUpdateService.js";
 
 export class ItemSheetSync {
   static #active = false;
@@ -25,48 +26,8 @@ export class ItemSheetSync {
     ItemSheetSync.#active = true;
   }
 
-  static resolve(item, { requireExistingEmbedded = false } = {}) {
-    if (!item?.id) {
-      return item ?? null;
-    }
-
-    const root = ItemSheetSync.#resolveRootItem(item);
-    const actor = root?.parent?.documentName === "Actor" ? root.parent : root?.actor;
-    if (requireExistingEmbedded && actor) {
-      const token = actor.token;
-      const owner = token ?? actor;
-      const collection = token?.parent?.tokens ?? owner.collection;
-      const current = typeof collection?.get === "function" ? collection.get(owner.id) : owner;
-      // A reassigned or reset token can still leave the old actor and items reachable.
-      if (!current || (token && current.actor !== actor)) return null;
-      return (token ? actor : current).items?.get?.(root.id) ?? null;
-    }
-
-    const byUuid = ItemSheetSync.#resolveByUuid(root?.uuid);
-    if (byUuid) {
-      return byUuid;
-    }
-
-    const embedded = root?.parent?.items?.get?.(root.id);
-    if (embedded) {
-      return embedded;
-    }
-
-    const actorItem = root?.actor?.items?.get?.(root.id);
-    if (actorItem) {
-      return actorItem;
-    }
-
-    const worldItem = game?.items?.get?.(root.id);
-    if (worldItem) {
-      return worldItem;
-    }
-
-    return root ?? item;
-  }
-
   static syncSheetDocument(sheet, item) {
-    const next = ItemSheetSync.resolve(item);
+    const next = HostItemUpdateService.resolve(item);
     if (!sheet || !next) {
       return next ?? null;
     }
@@ -117,7 +78,7 @@ export class ItemSheetSync {
   }
 
   static refreshOpenSheets(item, { force = true } = {}) {
-    const current = ItemSheetSync.resolve(item);
+    const current = HostItemUpdateService.resolve(item);
     if (!current) {
       return;
     }
@@ -243,40 +204,5 @@ export class ItemSheetSync {
     }
 
     return (candidate.parent?.uuid ?? null) === (item.parent?.uuid ?? null);
-  }
-
-  static #resolveRootItem(item) {
-    let current = item ?? null;
-    const visited = new Set();
-
-    while (current?.documentName === "Item" && current?.parent?.documentName === "Item") {
-      const key = current.uuid ?? current.id ?? null;
-      if (key && visited.has(key)) {
-        break;
-      }
-      if (key) {
-        visited.add(key);
-      }
-      current = current.parent;
-    }
-
-    return current ?? item ?? null;
-  }
-
-  static #resolveByUuid(uuid) {
-    if (typeof uuid !== "string" || !uuid.length) {
-      return null;
-    }
-
-    try {
-      const syncResolved = typeof fromUuidSync === "function" ? fromUuidSync(uuid, { strict: false }) : null;
-      if (syncResolved?.documentName === "Item") {
-        return syncResolved;
-      }
-    } catch {
-      // Fall through to collection lookups.
-    }
-
-    return null;
   }
 }
