@@ -29,7 +29,7 @@ const SKIP_LABELS = Object.freeze({
   formula: "formula"
 });
 /** Expected in play, not a configuration to fix: logged only (architecture-cr6.md §15.7). */
-const QUIET = new Set(["gem-gone", "activity-not-found", "cooldown"]);
+const QUIET = new Set(["gem-gone", "activity-not-found", "cooldown", "resource-no-max"]);
 
 /**
  * Runs one consequence of a gem automation that is not a grant
@@ -126,6 +126,9 @@ export class GemConsequenceRunner {
       case GemConsequenceModel.DAMAGE:
         return GemConsequenceRunner.#damage(consequence, context);
       case GemConsequenceModel.RESOURCE: {
+        const requireMax = consequence.requireMax === true;
+        const skipped = requireMax ? ScResourcesBridge.maximumSkipReason(actor, consequence.resourceId) : null;
+        if (skipped) return { ok: false, skipped };
         const amount = await GemConsequenceRunner.amount(consequence.value, GemConsequenceRunner.rollData(actor, context.amount));
         if (amount === null) return { ok: false, skipped: "formula" };
         return ScResourcesBridge.changeResource(actor, {
@@ -133,7 +136,8 @@ export class GemConsequenceRunner {
           operation: consequence.operation,
           amount,
           operationId: GemConsequenceRunner.#key(consequence, context),
-          depth
+          depth,
+          requireMax
         });
       }
       default:

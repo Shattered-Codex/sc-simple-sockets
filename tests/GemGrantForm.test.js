@@ -124,7 +124,7 @@ describe("gem grant form", () => {
       assert.deepEqual(pool.duration.options.map((option) => [option.value, option.checked]),
         [["untilShortRest", false], ["untilLongRest", false], ["rounds", true]]);
       assert.equal(pool.duration.isRounds, true);
-      assert.match(pool.duration.roundsHint, /^Ends after 2 rounds of combat/);
+      assert.match(pool.duration.roundsHint, /^Ends after 2 rounds of combat at the start of a new round\./);
       assert.match(pool.info, /^A temporary grant is extra/);
     });
 

@@ -49,6 +49,29 @@ describe("ScResourcesBridge", () => {
     assert.equal(ScResourcesBridge.depthOf({}), 0);
   });
 
+  test("requireMax changes only a resource with a finite maximum; without it nothing asks for one", async () => {
+    const maximums = { bounded: 3, empty: 0, unbounded: null };
+    const changes = [];
+    const reads = [];
+    const api = {
+      add: async (_actor, id, amount) => { changes.push([id, amount]); return { ok: true }; },
+      getMax: (_actor, id) => { reads.push(id); return maximums[id] ?? null; }
+    };
+    withApi(api);
+    const add = (resourceId, extra = {}) => ScResourcesBridge.changeResource({}, { resourceId, operation: "add", amount: 1, operationId: "k", depth: 1, ...extra });
+    assert.equal((await add("bounded", { requireMax: true })).ok, true);
+    assert.equal((await add("empty", { requireMax: true })).ok, true);
+    for (const id of ["unbounded", "missing"]) assert.deepEqual(await add(id, { requireMax: true }), { ok: false, skipped: "resource-no-max" });
+    assert.deepEqual(changes, [["bounded", 1], ["empty", 1]]);
+    reads.length = 0;
+    assert.equal((await add("unbounded")).ok, true);
+    assert.deepEqual(reads, []);
+    // An SC Resources that cannot tell the maximum: skipped, never applied unchecked.
+    withApi({ add: api.add });
+    assert.deepEqual(await add("bounded", { requireMax: true }), { ok: false, skipped: "sc-resources-api-missing" });
+    assert.equal(changes.length, 3);
+  });
+
   test("keys fit SC Resources' event key and operation id, stable per occurrence and distinct between occurrences", () => {
     const parts = { occurrence: "stampd", hostUuid: "Actor.hero.Item.staff", gemInstanceId: "instance-1", automationId: "auto1", consequenceId: "c1" };
     const key = consequenceKey(parts);

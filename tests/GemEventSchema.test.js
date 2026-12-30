@@ -161,14 +161,26 @@ describe("GemEventSchema", () => {
     }
   });
 
-  test("automation codes: unknown and unavailable events, too many consequences; a new automation without an event has none", () => {
+  test("automation codes: unknown events, too many consequences; a new automation without an event has none", () => {
     const many = Array.from({ length: 21 }, (_, index) => message(`m${index}`, "Hi"));
     assert.deepEqual(codes(GemEventSchema.validate(config(
       automation("a", "onFire", []),
       automation("b", "turnStart", []),
       automation("c", "inserted", many),
       automation("d", "", [])
-    ), gemSource())), ["event:event-unknown", "event:event-unavailable", "consequences:consequence-limit"]);
+    ), gemSource())), ["event:event-unknown", "consequences:consequence-limit"]);
+  });
+
+  test("a resource's maximum requirement is stored only when on, so gems saved before it read and stack the same", () => {
+    const resource = { id: "r", type: "resource", resourceId: "mana", operation: "add", value: "1" };
+    assert.deepEqual(GemConsequenceModel.normalize(resource), resource);
+    assert.deepEqual(GemConsequenceModel.normalize({ ...resource, requireMax: false }), resource);
+    assert.deepEqual(GemConsequenceModel.normalize({ ...resource, requireMax: "yes" }), resource);
+    const strict = GemConsequenceModel.normalize({ ...resource, requireMax: true });
+    assert.deepEqual(strict, { ...resource, requireMax: true });
+    const print = (entry) => GemEventSchema.fingerprint(gemSource(config(automation("a", "shortRest", [entry]))));
+    assert.equal(print({ ...resource, requireMax: false }), print(resource));
+    assert.notEqual(print(strict), print(resource));
   });
 
   test("only an explicit everyone or owner makes a message reach players", () => {

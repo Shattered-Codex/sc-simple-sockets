@@ -130,11 +130,13 @@ export class SocketService {
    *   (the grant now) and `data.temporaryNames` on success.
    */
   static async commitGemGrants(hostItem, idx, change, options = {}) {
-    if (!GemEventPromptService.canRequest(SocketService.#resolveHostItem(hostItem), game.user)) {
+    const current = ItemSheetSync.resolve(hostItem, { requireExistingEmbedded: true });
+    if (!current) return SocketService.#buildResult({ success: false, changed: false, reason: "slot-changed" });
+    if (!GemEventPromptService.canRequest(current, game.user)) {
       return SocketService.#buildResult({ success: false, changed: false, reason: "permission-denied" });
     }
-    return SocketService.#enqueueHostOperation(hostItem, (currentHostItem) => (
-      SocketService.#commitGemGrants(currentHostItem, idx, change ?? {}, options)
+    return HostOperationQueue.enqueue(current, () => (
+      SocketService.#commitGemGrants(ItemSheetSync.resolve(current, { requireExistingEmbedded: true }), idx, change ?? {}, options)
     ));
   }
 

@@ -4,6 +4,8 @@ import { ItemResolver } from "../ItemResolver.js";
 import { GemCriteria } from "../../domain/gems/GemCriteria.js";
 import { GemResourceService } from "../../domain/gems/GemResourceService.js";
 import { HostOperationQueue } from "../support/HostOperationQueue.js";
+import { ItemSheetSync } from "../support/ItemSheetSync.js";
+import { Dnd5eCombatLifecycle } from "../support/Dnd5eCombatLifecycle.js";
 import { Dnd5eRecoveryCompatibility } from "../support/Dnd5eRecoveryCompatibility.js";
 
 /**
@@ -52,6 +54,7 @@ export class GemRecoveryService {
         });
       });
       Hooks.on("dnd5e.postCombatRecovery", (combatant, periods) => {
+        if (Dnd5eCombatLifecycle.collectRecovery(combatant, periods)) return;
         GemRecoveryService.recoverCombatCharges(combatant?.actor, periods).catch((error) => {
           console.error(`[${Constants.MODULE_ID}] gem combat recovery failed:`, error);
         });
@@ -203,7 +206,9 @@ export class GemRecoveryService {
   /** Re-reads the sockets and applies the planned changes to the freshest state. */
   static async #applySlotChanges(hostItem, changes) {
     await GemRecoveryService.#withHostQueue(hostItem, async () => {
-      const slots = SocketStore.getSlots(hostItem);
+      const current = ItemSheetSync.resolve(hostItem, { requireExistingEmbedded: true });
+      if (!current) return;
+      const slots = SocketStore.getSlots(current);
       let changed = false;
       for (const change of changes) {
         const slot = slots[change.index];
@@ -219,29 +224,34 @@ export class GemRecoveryService {
         changed = true;
       }
       if (changed) {
-        await SocketStore.setSlots(hostItem, slots);
+        await SocketStore.setSlots(current, slots);
       }
     });
   }
 
+  /** Re-reads the loose gem and applies the planned change, one write at a time. */
   static async #applyItemChange(item, plannedResource, change) {
-    const fresh = GemResourceService.getGemResource(item);
-    if (!fresh || fresh.key !== plannedResource?.key) {
-      return;
-    }
-    if (GemRecoveryService.#profileFingerprint(fresh)
-      !== GemRecoveryService.#profileFingerprint(plannedResource)) {
-      return;
-    }
-    const next = GemRecoveryService.#changedValue(fresh, change);
-    if (next === null) {
-      return;
-    }
-    await item.setFlag(
-      Constants.MODULE_ID,
-      Constants.FLAG_GEM_RESOURCE,
-      { ...fresh, value: next }
-    );
+    await GemRecoveryService.#withHostQueue(item, async () => {
+      const current = ItemSheetSync.resolve(item, { requireExistingEmbedded: true });
+      if (!current) return;
+      const fresh = GemResourceService.getGemResource(current);
+      if (!fresh || fresh.key !== plannedResource?.key) {
+        return;
+      }
+      if (GemRecoveryService.#profileFingerprint(fresh)
+        !== GemRecoveryService.#profileFingerprint(plannedResource)) {
+        return;
+      }
+      const next = GemRecoveryService.#changedValue(fresh, change);
+      if (next === null) {
+        return;
+      }
+      await current.setFlag(
+        Constants.MODULE_ID,
+        Constants.FLAG_GEM_RESOURCE,
+        { ...fresh, value: next }
+      );
+    });
   }
 
   static async #withHostQueue(hostItem, task) {

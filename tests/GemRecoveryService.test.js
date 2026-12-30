@@ -569,6 +569,53 @@ describe("GemRecoveryService", () => {
     assert.equal(hostSlotResource(actor, 1).value, 0);
   });
 
+  test("pending recovery drops both socketed and loose writes when the token changes actor", async () => {
+    const resource = { key: "battery", value: 0, max: 5, recovery: { period: "turn", type: "formula", formula: "1" } };
+    const actor = makeHostActor([makeSlot("Ruby", resource)]);
+    const [loose] = await actor.createEmbeddedDocuments("Item", [{
+      type: "loot",
+      system: { type: { value: "gem" }, quantity: 1 },
+      flags: { [Constants.MODULE_ID]: { [Constants.FLAG_GEM_RESOURCE]: resource } }
+    }]);
+    const token = { actor };
+    actor.token = token;
+    let finish;
+    StubRoll.gate = new Promise((resolve) => { finish = resolve; });
+    const pending = GemRecoveryService.recoverCombatCharges(actor, ["turn"]);
+    assert.notEqual(StubRoll.lastData, null);
+    token.actor = createTestActor();
+    finish();
+    await pending;
+    assert.deepEqual([hostSlotResource(actor).value, GemResourceService.getGemResource(loose).value], [0, 0]);
+  });
+
+  test("a loose gem keeps both charges when two turns recover it before the first write is saved", async () => {
+    const actor = createTestActor({
+      items: [{
+        id: "loose-1",
+        name: "Ruby",
+        type: "loot",
+        system: { type: { value: "gem" }, quantity: 1 },
+        flags: {
+          [Constants.MODULE_ID]: {
+            [Constants.FLAG_GEM_RESOURCE]: { key: "charges", value: 0, max: 5, recovery: { period: "turn", type: "formula", formula: "1" } }
+          }
+        }
+      }]
+    });
+    const gem = actor.items.get("loose-1");
+    const setFlag = gem.setFlag.bind(gem);
+    gem.setFlag = async (...args) => {
+      await new Promise((resolve) => { setTimeout(resolve, 5); });
+      return setFlag(...args);
+    };
+    await Promise.all([
+      GemRecoveryService.recoverCombatCharges(actor, ["turn"]),
+      GemRecoveryService.recoverCombatCharges(actor, ["turn"])
+    ]);
+    assert.equal(GemResourceService.getGemResource(gem).value, 2);
+  });
+
   test("recovers loose gems carried in the inventory", async () => {
     const actor = createTestActor({
       items: [{

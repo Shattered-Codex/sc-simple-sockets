@@ -29,6 +29,7 @@
         "ResourceAdd": "Soma {formula} a {resource}",
         "ResourceSubtract": "Subtrai {formula} de {resource}",
         "ResourceSet": "Define {resource} como {formula}",
+        "ResourceRequireMax": "{sentence}, só se tiver máximo",
         "UnknownConsequence": "Consequência desconhecida",
         "EffectGem": "Aplica {name} pelo item hospedeiro enquanto a gema estiver encaixada",
         "EffectActor": "Aplica {name} ao portador pela duração do próprio efeito"
@@ -109,9 +110,9 @@
         "droppedToZero": "Cai a 0 PV",
         "droppedToZeroHint": "O portador cai a 0 pontos de vida. {amount} são os PV que tinha antes.",
         "turnStart": "Começa o turno",
-        "turnStartHint": "Em breve.",
+        "turnStartHint": "O turno do portador começa em combate.",
         "turnEnd": "Termina o turno",
-        "turnEndHint": "Em breve.",
+        "turnEndHint": "O turno do portador termina em combate.",
         "inserted": "Inserida",
         "insertedHint": "A gema entra num encaixe.",
         "extracted": "Extraída",
@@ -422,7 +423,7 @@
         "UntilLongRest": "Até o próximo descanso longo",
         "Rounds": {
           "Label": "Rodadas",
-          "Hint": "Acaba depois de {rounds} rodadas de combate, ao extrair, ou na hora fora de combate. Um descanso longo também encerra “até o próximo descanso curto”.",
+          "Hint": "Acaba depois de {rounds} rodadas de combate, no início de uma nova rodada. Também acaba quando o combate termina ou a gema é extraída. Fora de combate, acaba na hora. Um descanso longo também encerra “até o próximo descanso curto”.",
           "Fewer": "Menos rodadas",
           "More": "Mais rodadas",
           "Value": "{rounds} rodadas"
@@ -543,7 +544,7 @@
         "event-unavailable": "Este evento ainda não está disponível. Escolha outro.",
         "consequence-limit": "Até {max} consequências por automação.",
         "grant-only-inserted": "Uma concessão só funciona quando a gema é encaixada.",
-        "regrant-socketed-only": "Escolher de novo só funciona com a gema encaixada: depois de descansos ou mudanças de pontos de vida.",
+        "regrant-socketed-only": "Escolher de novo só funciona com a gema encaixada: depois de descansos, mudanças de pontos de vida ou turnos.",
         "temp-not-extracted": "Uma concessão temporária não funciona quando a gema é extraída.",
         "temp-exists": "Esta automação já tem uma concessão temporária.",
         "effect-missing": "Crie o efeito ou solte um aqui.",
@@ -752,7 +753,9 @@
             "add": "Soma {amount} a {resource}",
             "subtract": "Subtrai {amount} de {resource}",
             "set": "Define {resource} como {amount}"
-          }
+          },
+          "RequireMax": "Só se tiver máximo",
+          "RequireMaxHint": "Não faz nada quando o personagem não tem este recurso ou ele não tem máximo."
         },
         "ReferenceRefused": "{uuid} não é algo que esta consequência possa usar.",
         "Damage": {

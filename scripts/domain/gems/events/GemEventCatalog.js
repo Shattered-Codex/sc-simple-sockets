@@ -44,14 +44,15 @@ export class GemEventCatalog {
     { group: "hp", id: "damageTaken", available: true },
     { group: "hp", id: "healed", available: true },
     { group: "hp", id: "droppedToZero", available: true },
-    { group: "turn", id: "turnStart", available: false, reason: "comingSoon" },
-    { group: "turn", id: "turnEnd", available: false, reason: "comingSoon" }
+    { group: "turn", id: "turnStart", available: true },
+    { group: "turn", id: "turnEnd", available: true }
   ].map((entry) => Object.freeze(entry)));
 
   static #KNOWN = new Set(GemEventCatalog.#ENTRIES.map((entry) => entry.id));
   static #AVAILABLE = new Set(GemEventCatalog.#ENTRIES.filter((entry) => entry.available).map((entry) => entry.id));
   static #HP = new Set(GemEventCatalog.#ENTRIES.filter((entry) => entry.group === "hp").map((entry) => entry.id));
   static #REST = new Set(GemEventCatalog.#ENTRIES.filter((entry) => entry.group === "rest").map((entry) => entry.id));
+  static #WHILE_SOCKETED = new Set(GemEventCatalog.#ENTRIES.filter((entry) => entry.group !== "socket").map((entry) => entry.id));
 
   /** `[{ id, group, label, hint, available, reason? }]`, in display order. */
   static list() {
@@ -87,9 +88,9 @@ export class GemEventCatalog {
     return GemEventCatalog.#REST.has(id);
   }
 
-  /** Events that happen while the gem stays socketed (rests, hit points): the slot marker lists them. */
+  /** Events that happen while the gem stays socketed (rests, hit points, turns): the slot marker lists them. */
   static isWhileSocketed(id) {
-    return GemEventCatalog.#HP.has(id) || GemEventCatalog.#REST.has(id);
+    return GemEventCatalog.#WHILE_SOCKETED.has(id);
   }
 
   /**

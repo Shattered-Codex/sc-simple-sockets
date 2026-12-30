@@ -43,6 +43,7 @@ import { GemEventIndex } from "./core/services/GemEventIndex.js";
 import { GemEventCoordinator } from "./core/services/GemEventCoordinator.js";
 import { GemEventHitPointSource } from "./core/services/GemEventHitPointSource.js";
 import { GemEventTemporaryService } from "./core/services/GemEventTemporaryService.js";
+import { GemEventTurnSource } from "./core/services/GemEventTurnSource.js";
 import { GemActivityConsequence } from "./core/services/GemActivityConsequence.js";
 import { GemEventScriptTrust } from "./core/services/GemEventScriptTrust.js";
 import { GemEventsRenderSync } from "./core/ui/GemEventsRenderSync.js";
@@ -63,6 +64,7 @@ GemEventCoordinator.register();
 GemEventRestService.register();
 GemEventHitPointSource.register();
 GemEventTemporaryService.register();
+GemEventTurnSource.register();
 GemActivityConsequence.register();
 GemEventScriptTrust.register();
 TidyIntegration.register({

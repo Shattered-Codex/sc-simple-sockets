@@ -25,12 +25,22 @@ export class ItemSheetSync {
     ItemSheetSync.#active = true;
   }
 
-  static resolve(item) {
+  static resolve(item, { requireExistingEmbedded = false } = {}) {
     if (!item?.id) {
       return item ?? null;
     }
 
     const root = ItemSheetSync.#resolveRootItem(item);
+    const actor = root?.parent?.documentName === "Actor" ? root.parent : root?.actor;
+    if (requireExistingEmbedded && actor) {
+      const token = actor.token;
+      const owner = token ?? actor;
+      const collection = token?.parent?.tokens ?? owner.collection;
+      const current = typeof collection?.get === "function" ? collection.get(owner.id) : owner;
+      // A reassigned or reset token can still leave the old actor and items reachable.
+      if (!current || (token && current.actor !== actor)) return null;
+      return (token ? actor : current).items?.get?.(root.id) ?? null;
+    }
 
     const byUuid = ItemSheetSync.#resolveByUuid(root?.uuid);
     if (byUuid) {

@@ -227,7 +227,16 @@
     </label>
   </div>
   {{/if}}
-  {{#if kind.resource}}<div class="sc-sockets-gem-events__extra">{{summary}}{{#if resourceReason}} · {{resourceReason}}{{/if}}</div>{{/if}}
+  {{#if kind.resource}}
+  <div class="sc-sockets-gem-events__extra">
+    <span>{{summary}}{{#if resourceReason}} · {{resourceReason}}{{/if}}</span>
+    <label class="sc-sockets-gem-events__inline-field is-end" data-tooltip="{{requireMaxHint}}">
+      <input type="checkbox" data-gem-field="requireMax" aria-describedby="{{requireMaxHintId}}"
+             {{#if requireMax}}checked{{/if}} {{#if resourceDisabled}}disabled{{/if}}> <span>{{requireMaxLabel}}</span>
+    </label>
+    <span id="{{requireMaxHintId}}" hidden>{{requireMaxHint}}</span>
+  </div>
+  {{/if}}
   {{#if problem}}
   <p class="sc-sockets-gem-events__problem{{#if hasError}} is-error{{/if}}" role="alert">
     <i class="fa-solid {{#if hasError}}fa-triangle-exclamation{{else}}fa-circle-exclamation{{/if}}" aria-hidden="true"></i> {{problem}}

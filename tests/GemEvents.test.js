@@ -18,6 +18,10 @@ import { GemEventIndex } from "../scripts/core/services/GemEventIndex.js";
 import { GemEventCoordinator } from "../scripts/core/services/GemEventCoordinator.js";
 import { GemEventHitPointSource } from "../scripts/core/services/GemEventHitPointSource.js";
 import { GemEventTemporaryService } from "../scripts/core/services/GemEventTemporaryService.js";
+import { GemEventTurnSource } from "../scripts/core/services/GemEventTurnSource.js";
+import { GemRecoveryService } from "../scripts/core/services/GemRecoveryService.js";
+import { Dnd5eCombatLifecycle } from "../scripts/core/support/Dnd5eCombatLifecycle.js";
+import { GemEventSequencer } from "../scripts/core/support/GemEventSequencer.js";
 import { GemEventLimiter } from "../scripts/core/support/GemEventLimiter.js";
 import { HostOperationQueue } from "../scripts/core/support/HostOperationQueue.js";
 import { resetNotedRests, restCounts, restGeneration } from "../scripts/domain/gems/events/gemEventRests.js";
@@ -91,6 +95,7 @@ let documents;
 let prompts;
 let promptAnswer;
 let toasts;
+let registeredCopies = 0;
 
 /** A gem whose source, activities and effects line up the way Foundry's do. Glow and Mend are outside the pool. */
 function createGem(actor, { id = "gem-1", name = "Ward Stone", events, quantity = 1, flags = {}, activities = null } = {}) {
@@ -1178,7 +1183,9 @@ describe("gem event editing and view model", () => {
   test("automations: event, limit only on hit points, condition, order, limits and missing targets", async () => {
     const gem = editableGem(wardEvents());
     const hurt = await GemEventEditorService.addAutomation(gem);
-    assert.equal((await GemEventEditorService.setAutomation(gem, hurt.automationId, { event: "turnStart" })).success, false);
+    assert.equal((await GemEventEditorService.setAutomation(gem, hurt.automationId, { event: "onFire" })).success, false);
+    assert.equal((await GemEventEditorService.setAutomation(gem, hurt.automationId, { event: "turnStart" })).success, true);
+    assert.equal((await GemEventEditorService.setAutomation(gem, hurt.automationId, { limit: "oncePerTurn" })).success, false);
     assert.equal((await GemEventEditorService.setAutomation(gem, hurt.automationId, { event: "damageTaken", limit: "oncePerTurn" })).success, true);
     const rest = await GemEventEditorService.addAutomation(gem);
     await GemEventEditorService.setAutomation(gem, rest.automationId, { event: "longRest" });
@@ -1343,14 +1350,16 @@ describe("gem event editing and view model", () => {
     const gem = editableGem({ ...wardEvents(), extracted: { steps: [
       { id: "m1", kind: "macro", script: "ok()" }, { id: "m2", kind: "macro", script: "nope()" },
       { id: "r", kind: "resource", resourceId: "blood", operation: "subtract", value: "2" },
-      { id: "e", kind: "event", value: "rage" }
+      { id: "e", kind: "event", value: "rage" },
+      { id: "s", kind: "resource", resourceId: "blood", operation: "add", value: "1", requireMax: true }
     ] } });
     const vm = GemEventViewModelBuilder.build({ item: gem, user: game.user });
     assert.deepEqual(vm.catalog.sc, {
       active: true, emit: true, eventsList: [{ id: "rage", label: "Rage" }], resourceOps: ["add", "set"],
       resourcesList: [{ id: "blood", label: "Blood" }]
     });
-    const [m1, m2, resource, event] = vm.automations[1].consequences;
+    const [m1, m2, resource, event, strict] = vm.automations[1].consequences;
+    assert.deepEqual([strict.requireMax, strict.sentence], [true, "Adds 1 to Blood, only if it has a maximum"]);
     assert.deepEqual([m1.scriptState, m2.scriptState], ["approved", "unapproved"]);
     assert.deepEqual(m2.problems.map((problem) => problem.code), ["script-unapproved"]);
     // Off: every script shows it does not run, approved or not.
@@ -4226,6 +4235,611 @@ describe("CR-6 automations at run time", () => {
     await insert(host, wardEvents({ enabled: false }, { permanence: "permanent" }), { keys: [], flags: { [MODULE]: { gemEventsFixed: fixed } } });
     assert.deepEqual(hostEffects(host.hostItem), ["frost", "glow"]);
     assert.deepEqual(chat, []);
+  });
+
+  /** Mirror dnd5e's unawaited recovery and its per-combatant notification. */
+  function turnOf(hosts, { round = 1, turn = 0, id = "c1", recoverNative = async () => true } = {}) {
+    const runs = [];
+    const dispatches = [];
+    class Combat {
+      async _manageTurnEvents(previous, current, beforeStart = async () => {}) {
+        await this._onEndTurn(previous.combatant, previous);
+        await beforeStart();
+        await this._onStartTurn(current.combatant, current);
+      }
+
+      async _onStartRound() {
+        await Promise.resolve();
+        this._recoverUses({ round: true });
+      }
+
+      async _onStartTurn(combatant) {
+        await Promise.resolve();
+        this._recoverUses({ turn: true, turnStart: combatant });
+      }
+
+      async _onEndTurn(combatant) {
+        await Promise.resolve();
+        this._recoverUses({ turnEnd: combatant });
+      }
+
+      async _recoverUses(types) {
+        for (const combatant of this.combatants) {
+          if (combatant.isDefeated) continue;
+          const periods = Object.keys(types).filter((period) => types[period] === true || types[period] === combatant);
+          if (!periods.length || !await recoverNative(combatant, periods)) continue;
+          if (!Dnd5eCombatLifecycle.collectRecovery(combatant, periods)) {
+            await GemRecoveryService.recoverCombatCharges(combatant.actor, periods);
+          }
+        }
+      }
+    }
+    Dnd5eCombatLifecycle.install(Combat, (...args) => {
+      const { ordered, run } = GemEventTurnSource.preparePhase(...args);
+      const index = runs.length;
+      runs.push(null);
+      return { ordered, run: () => {
+        dispatches.push([args[1], args[2]?.id]);
+        return (runs[index] = run());
+      } };
+    });
+    const combat = Object.assign(new Combat(), { id, round, turn, started: true });
+    combat.combatants = hosts.map((host, index) => ({ id: `combatant-${index}`, actor: host.actor, combat }));
+    const [combatant] = combat.combatants;
+    game.combats.set(id, combat);
+    game.combat = combat;
+    const launch = (event, state = { round: combat.round, turn: combat.turn }, participant = combatant) => {
+      const index = runs.length;
+      const advanced = event === "round" ? combat._onStartRound(state)
+        : event === "turnStart" ? combat._onStartTurn(participant, state)
+          : combat._onEndTurn(participant, state);
+      return { advanced, settled: runs[index] };
+    };
+    const transition = (previous, current, beforeStart) => {
+      combat.previous = { ...previous, combatantId: previous.combatant.id };
+      combat.current = { ...current, combatantId: current.combatant.id };
+      return combat._manageTurnEvents(previous, current, beforeStart);
+    };
+    return { combat, combatant, launch, runs, dispatches, transition, fire: (...args) => launch(...args).settled };
+  }
+
+  test("turns: only the bearer's actual start and end fire, with automations in list order", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(
+      auto("s1", "turnStart", [say("a", "starts")]),
+      auto("e1", "turnEnd", [say("b", "ends")]),
+      auto("s2", "turnStart", [say("c", "second")]),
+      auto("off", "turnStart", [say("d", "off")], { enabled: false })
+    ), { keys: [] });
+    chat.length = 0;
+    const { combat, fire } = turnOf([host, actorHost({ id: "actor-2" })]);
+    await fire("round");
+    await fire("turnStart", undefined, combat.combatants[1]);
+    await fire("turnStart", { round: 1, turn: 0, skipped: true });
+    await combat._recoverUses({ turn: true, turnEnd: true, turnStart: true });
+    assert.deepEqual(chat, []);
+
+    await fire("turnStart");
+    assert.deepEqual(chat.map((message) => message.content), ["starts", "second"]);
+    await fire("turnEnd");
+    assert.deepEqual(chat.map((message) => message.content), ["starts", "second", "ends"]);
+  });
+
+  test("turns: a delayed native recovery keeps its original round and does not consume the next turn's event", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(auto("s", "turnStart", [say("a", "starts")])), { keys: [] });
+    chat.length = 0;
+    let releaseNative;
+    let markStarted;
+    const started = new Promise((resolve) => { markStarted = resolve; });
+    const pending = new Promise((resolve) => { releaseNative = resolve; });
+    const frames = [];
+    const run = GemAutomationRunner.run;
+    GemAutomationRunner.run = (occurrence) => {
+      frames.push(occurrence.combat);
+      return run(occurrence);
+    };
+    try {
+      let first = true;
+      const { combat, launch } = turnOf([host], { recoverNative: async () => {
+        if (first) {
+          first = false;
+          markStarted();
+          await pending;
+        }
+        return true;
+      } });
+      const roundOne = launch("turnStart");
+      await started;
+      await roundOne.advanced;
+      combat.round = 2;
+      const roundTwo = launch("turnStart");
+      await roundTwo.advanced;
+      assert.deepEqual(chat, []);
+      releaseNative();
+      await Promise.all([roundOne.settled, roundTwo.settled]);
+      assert.deepEqual(frames, [{ combatId: "c1", round: 1, turn: 0 }, { combatId: "c1", round: 2, turn: 0 }]);
+      assert.equal(chat.length, 2);
+    } finally {
+      releaseNative();
+      GemAutomationRunner.run = run;
+    }
+  });
+
+  test("turns: overlapping Foundry transitions preserve the order at the same initiative slot", async () => {
+    const host = actorHost();
+    const replacement = actorHost({ id: "next" });
+    await insert(host, gemConfig(
+      auto("s", "turnStart", [say("a", "starts")]),
+      auto("e", "turnEnd", [say("b", "ends")])
+    ), { keys: [] });
+    await insert(replacement, gemConfig(auto("new", "turnStart", [say("a", "replacement starts")])), { keys: [], id: "gem-2" });
+    chat.length = 0;
+    const { combat, runs, dispatches, transition } = turnOf([actorHost({ id: "prev" }), host, replacement]);
+    const [a, b, c] = combat.combatants.map((combatant, index) => ({ combatant, round: 1, turn: Math.min(index, 1) }));
+    let finish;
+    const paused = new Promise((resolve) => { finish = resolve; });
+    const earlier = transition(a, b, () => paused);
+    try {
+      await transition(b, c);
+      assert.deepEqual(chat, []);
+    } finally {
+      finish();
+    }
+    await earlier;
+    await Promise.all(runs);
+    assert.deepEqual(dispatches, [["turnEnd", a.combatant.id], ["turnStart", b.combatant.id],
+      ["turnEnd", b.combatant.id], ["turnStart", c.combatant.id]]);
+    assert.deepEqual(chat.map((message) => message.content).filter((line) => line !== "replacement starts"), ["starts", "ends"]);
+  });
+
+  test("turns: each queued automation is dispatched after its charge recovery even with an earlier prompt open", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(auto("s", "turnStart", [say("a", "starts")])), { keys: [] });
+    chat.length = 0;
+    const order = [];
+    let available = 0;
+    let resolvePrompt;
+    const openPrompt = new Promise((resolve) => { resolvePrompt = resolve; });
+    const actorQueue = GemEventSequencer.run(`gem-events:${host.actor.uuid}`, () => openPrompt);
+    const recover = GemRecoveryService.recoverCombatCharges;
+    const run = GemAutomationRunner.run;
+    GemRecoveryService.recoverCombatCharges = async (_actor, periods) => {
+      assert.ok(periods.includes("turnStart"));
+      order.push("recover");
+      available = 1;
+    };
+    GemAutomationRunner.run = async (event) => {
+      assert.equal(available, 1);
+      available -= 1;
+      order.push(`spend ${event.combat.round}`);
+      return run(event);
+    };
+    try {
+      const { combat, launch } = turnOf([host]);
+      const roundOne = launch("turnStart");
+      await roundOne.advanced;
+      combat.round = 2;
+      const roundTwo = launch("turnStart");
+      await roundTwo.advanced;
+      assert.deepEqual(order, []);
+      resolvePrompt();
+      await Promise.all([actorQueue, roundOne.settled, roundTwo.settled]);
+      assert.deepEqual(order, ["recover", "spend 1", "recover", "spend 2"]);
+      assert.equal(chat.length, 2);
+    } finally {
+      resolvePrompt();
+      GemRecoveryService.recoverCombatCharges = recover;
+      GemAutomationRunner.run = run;
+    }
+  });
+
+  /** dnd5e's combat, reporting its recoveries through the hook the module registers. */
+  async function registeredCombat(hosts, { onStartTurn = async () => {}, onEndTurn = async () => {}, recoverNative = async () => {} } = {}) {
+    const hooks = {};
+    const add = (name, callback) => { (hooks[name] ??= []).push(callback); };
+    Hooks.on = add;
+    Hooks.once = add;
+    class Combat {
+      async _manageTurnEvents() {
+        const { previous, current } = this;
+        await this._onEndTurn(previous.combatant, previous);
+        await this._onStartTurn(current.combatant, current);
+      }
+
+      async _onStartRound() { await Promise.resolve(); this._recoverUses({ round: true }); }
+
+      async _onStartTurn(combatant, state) {
+        await Promise.resolve();
+        this._recoverUses({ turn: true, turnStart: combatant });
+        await onStartTurn.call(this, combatant, state);
+      }
+
+      async _onEndTurn(combatant, state) {
+        await Promise.resolve();
+        this._recoverUses({ turnEnd: combatant });
+        await onEndTurn.call(this, combatant, state);
+      }
+
+      async _recoverUses(types) {
+        for (const combatant of this.combatants) {
+          const periods = Object.keys(types).filter((period) => types[period] === true || types[period] === combatant);
+          await recoverNative(combatant, periods);
+          if (periods.length) for (const callback of hooks["dnd5e.postCombatRecovery"]) callback(combatant, periods);
+        }
+      }
+    }
+    game.system = { id: "dnd5e" };
+    CONFIG.Combat = { documentClass: Combat };
+    // A module file registers once: this copy has not registered yet.
+    const { GemRecoveryService: Recovery } = await import(`../scripts/core/services/GemRecoveryService.js?registered=${++registeredCopies}`);
+    Recovery.recoverCombatCharges = (...args) => GemRecoveryService.recoverCombatCharges(...args);
+    Recovery.register();
+    GemEventTurnSource.register();
+    for (const callback of hooks.init) callback();
+    const combat = Object.assign(new Combat(), { id: "c1", round: 1, turn: 0, started: true });
+    combat.combatants = hosts.map((host, index) => ({ id: `combatant-${index}`, actor: host.actor, combat }));
+    game.combats.set("c1", combat);
+    game.combat = combat;
+    /** The turn passes from one combatant to the next. */
+    const pass = (from, to) => {
+      const at = (index) => ({ round: 1, turn: index, combatantId: combat.combatants[index].id, combatant: combat.combatants[index] });
+      combat.previous = at(from);
+      combat.current = at(to);
+      return combat._manageTurnEvents();
+    };
+    return { combat, pass };
+  }
+
+  const settle = () => new Promise((resolve) => { setTimeout(resolve, 20); });
+
+  test("turns: each native recovery gives the gem charges back once, with and without turn automations", async () => {
+    const plain = actorHost();
+    const turns = actorHost({ id: "actor-2" });
+    await insert(turns, gemConfig(auto("s", "turnStart", [say("a", "starts")])), { keys: [] });
+    chat.length = 0;
+    const recovered = [];
+    const recover = GemRecoveryService.recoverCombatCharges;
+    let saidBeforeCharges = null;
+    GemRecoveryService.recoverCombatCharges = async (actor, periods) => {
+      recovered.push(`${actor.id} ${periods.join("+")}`);
+      if (saidBeforeCharges !== null || actor.id !== "actor-2") return;
+      await new Promise((resolve) => { setTimeout(resolve, 5); });
+      saidBeforeCharges = chat.length;
+    };
+    try {
+      const { combat, pass } = await registeredCombat([plain, turns]);
+      const during = async (work) => {
+        recovered.length = 0;
+        await work();
+        await settle();
+        return [...recovered].sort();
+      };
+      assert.deepEqual(await during(() => pass(0, 1)), ["actor-1 turn", "actor-1 turnEnd", "actor-2 turn+turnStart"]);
+      assert.equal(saidBeforeCharges, 0, "the charges are back before the automation runs");
+      assert.deepEqual(chat.map((message) => message.content), ["starts"]);
+      assert.deepEqual(await during(() => combat._onStartRound({ round: 2 })), ["actor-1 round", "actor-2 round"]);
+      assert.deepEqual(await during(() => combat._recoverUses({ encounter: true })), ["actor-1 encounter", "actor-2 encounter"]);
+      assert.deepEqual(await during(() => combat._recoverUses({ initiative: combat.combatants[1] })), ["actor-2 initiative"]);
+      assert.deepEqual(await during(() => combat._recoverUses({ turn: true, turnEnd: true, turnStart: true })),
+        ["actor-1 turn+turnEnd+turnStart", "actor-2 turn+turnEnd+turnStart"]);
+      assert.equal(chat.length, 1);
+    } finally {
+      GemRecoveryService.recoverCombatCharges = recover;
+    }
+  });
+
+  test("turns: the slow recoveries of two turns in a row each count once", async () => {
+    const hosts = [actorHost(), actorHost({ id: "actor-2" }), actorHost({ id: "actor-3" })];
+    for (const [index, host] of hosts.entries()) {
+      await insert(host, gemConfig(auto("s", "turnStart", [say("a", `starts ${index}`)])), { keys: [], id: `gem-${index}` });
+    }
+    chat.length = 0;
+    const recovered = [];
+    const recover = GemRecoveryService.recoverCombatCharges;
+    GemRecoveryService.recoverCombatCharges = async (actor, periods) => { recovered.push(`${actor.id} ${periods.join("+")}`); };
+    try {
+      const { combat } = await registeredCombat(hosts, {
+        recoverNative: () => new Promise((resolve) => { setTimeout(resolve, 5); })
+      });
+      const [first, second] = combat.combatants;
+      await Promise.all([combat._onStartTurn(first, { round: 1, turn: 0 }), combat._onStartTurn(second, { round: 1, turn: 1 })]);
+      for (let wait = 0; wait < 25 && (recovered.length < 6 || chat.length < 2); wait += 1) await settle();
+      assert.deepEqual([...recovered].sort(), ["actor-1 turn", "actor-1 turn+turnStart",
+        "actor-2 turn", "actor-2 turn+turnStart", "actor-3 turn", "actor-3 turn"]);
+      assert.deepEqual(chat.map((message) => message.content).sort(), ["starts 0", "starts 1"]);
+    } finally {
+      GemRecoveryService.recoverCombatCharges = recover;
+    }
+  });
+
+  test("turns: an open prompt does not hold back the charges of an actor without turn automations", async () => {
+    const plain = actorHost();
+    const other = actorHost({ id: "actor-2" });
+    let answer;
+    const prompt = GemEventSequencer.run(`gem-events:${plain.actor.uuid}`, () => new Promise((resolve) => { answer = resolve; }));
+    const recovered = [];
+    const recover = GemRecoveryService.recoverCombatCharges;
+    GemRecoveryService.recoverCombatCharges = async (actor, periods) => { recovered.push(`${actor.id} ${periods.join("+")}`); };
+    try {
+      const { pass } = await registeredCombat([plain, other]);
+      await pass(1, 0);
+      await settle();
+      assert.ok(recovered.includes("actor-1 turn+turnStart"));
+    } finally {
+      GemRecoveryService.recoverCombatCharges = recover;
+      answer();
+      await prompt;
+    }
+  });
+
+  test("turns: a module that awaits a companion's turn inside the bearer's does not stop the combat", async () => {
+    const bearer = actorHost();
+    const companion = actorHost({ id: "actor-2" });
+    await insert(bearer, gemConfig(auto("s", "turnStart", [say("a", "bearer starts")])), { keys: [] });
+    await insert(companion, gemConfig(auto("s", "turnStart", [say("a", "companion starts")])), { keys: [], id: "gem-2" });
+    chat.length = 0;
+    const { pass } = await registeredCombat([bearer, companion, actorHost({ id: "actor-3" })], {
+      async onStartTurn(combatant, state) {
+        if (combatant.id === "combatant-0") await this._onStartTurn(this.combatants[1], state);
+      }
+    });
+    const passed = await Promise.race([pass(2, 0).then(() => true), new Promise((resolve) => { setTimeout(resolve, 500, false); })]);
+    assert.equal(passed, true, "the change of turn completes");
+    await settle();
+    assert.deepEqual(chat.map((message) => message.content).sort(), ["bearer starts", "companion starts"]);
+  });
+
+  test("turns: a companion's start precedes its end when shared turns overlap", async () => {
+    const companion = actorHost({ id: "companion" });
+    await insert(companion, gemConfig(
+      auto("s", "turnStart", [say("a", "companion starts")]),
+      auto("e", "turnEnd", [say("b", "companion ends")])
+    ), { keys: [] });
+    chat.length = 0;
+    let pauseStart;
+    let resumeStart;
+    const paused = new Promise((resolve) => { pauseStart = resolve; });
+    const resume = new Promise((resolve) => { resumeStart = resolve; });
+    const leader = actorHost({ id: "leader" });
+    const { pass } = await registeredCombat([actorHost({ id: "previous" }), leader, companion, actorHost({ id: "next" })], {
+      async onStartTurn(combatant, state) {
+        if (combatant.actor !== leader.actor) return;
+        pauseStart();
+        await resume;
+        await this._onStartTurn(this.combatants[2], state);
+      },
+      async onEndTurn(combatant, state) {
+        if (combatant.actor !== leader.actor) return;
+        await this._onEndTurn(this.combatants[2], state);
+      }
+    });
+    const earlier = pass(0, 1);
+    try {
+      await paused;
+      await pass(1, 3);
+    } finally {
+      resumeStart();
+    }
+    await earlier;
+    for (let wait = 0; wait < 25 && chat.length < 2; wait += 1) await settle();
+    assert.deepEqual(chat.map((message) => message.content), ["companion starts", "companion ends"]);
+  });
+
+  test("turns: a defeated combatant's actual turn still ends, and cancelled native recovery stays cancelled", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(
+      auto("s", "turnStart", [say("a", "starts")]),
+      auto("e", "turnEnd", [say("a", "ends")])
+    ), { keys: [] });
+    chat.length = 0;
+    const calls = [];
+    const recover = GemRecoveryService.recoverCombatCharges;
+    GemRecoveryService.recoverCombatCharges = async (...args) => calls.push(args);
+    try {
+      const { combat, combatant, fire } = turnOf([host], { recoverNative: async () => false, round: 2 });
+      await fire("turnStart");
+      combatant.isDefeated = true;
+      combat.turn = 0;
+      await fire("turnEnd", { round: 1, turn: 3 });
+      assert.deepEqual(calls, []);
+      assert.deepEqual(chat.map((message) => message.content), ["starts", "ends"]);
+    } finally {
+      GemRecoveryService.recoverCombatCharges = recover;
+    }
+  });
+
+  test("turns: stepping back and forward again runs a turn once; the next round runs it again", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(auto("s", "turnStart", [say("a", "starts")])), { keys: [] });
+    chat.length = 0;
+    const { combat, fire } = turnOf([host]);
+    await fire("turnStart");
+    await fire("turnStart");
+    combat.round = 2;
+    await fire("turnStart");
+    assert.equal(chat.length, 2);
+  });
+
+  test("turns: no automation runs for a missing actor or on the wrong client", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(auto("s", "turnStart", [say("a", "starts")])), { keys: [] });
+    chat.length = 0;
+    const { combat, fire } = turnOf([host, { actor: null }]);
+    await fire("turnStart", undefined, combat.combatants[1]);
+    const user = game.user;
+    game.user = { ...user, id: "someone-else" };
+    try {
+      await fire("turnStart");
+      assert.deepEqual(chat, []);
+    } finally {
+      game.user = user;
+    }
+    await fire("turnStart");
+    assert.deepEqual(chat.map((message) => message.content), ["starts"]);
+  });
+
+  test("turns: a host deleted while native recovery is pending no longer runs its automation", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(auto("s", "turnStart", [say("a", "starts")])), { keys: [] });
+    chat.length = 0;
+    let finish;
+    const nativeRecovery = new Promise((resolve) => { finish = resolve; });
+    const { launch } = turnOf([host], { recoverNative: () => nativeRecovery });
+    const { advanced, settled } = launch("turnStart");
+    await advanced;
+    host.actor.items.delete(host.hostItem.id);
+    finish(true);
+    await settled;
+    assert.deepEqual(chat, []);
+  });
+
+  test("turns: a temporary grant cannot write to its host deleted while the player picks", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(auto("s", "turnStart", [
+      { id: "t", type: "tempGrant", options: [option("a", "effect", "fire"), option("b", "effect", "frost")],
+        count: 1, mode: "player", duration: { type: "untilLongRest" } },
+      say("m", "started")
+    ])), { keys: [] });
+    chat.length = 0;
+    let asked = false;
+    let writes = 0;
+    const update = host.actor.updateEmbeddedDocuments.bind(host.actor);
+    host.actor.updateEmbeddedDocuments = (...args) => {
+      writes += 1;
+      return update(...args);
+    };
+    GemChoicePrompt.ask = async () => {
+      asked = true;
+      host.actor.items.delete(host.hostItem.id);
+      return { keys: ["b"] };
+    };
+    const { fire } = turnOf([host]);
+    await fire("turnStart");
+    assert.equal(asked, true);
+    assert.equal(writes, 0);
+    assert.equal(slotOf(host.hostItem)._gemEvents.temporary, undefined);
+    assert.deepEqual(chat, []);
+  });
+
+  test("turns: replay after a client reload keeps the same SC Resources key", async () => {
+    const keys = [];
+    game.modules.set("sc-resources", { active: true, api: {
+      add: async (_actor, _id, _value, options) => { keys.push(options.operationId); return { ok: true }; }
+    } });
+    const host = actorHost();
+    await insert(host, gemConfig(auto("s", "turnStart", [
+      { id: "r", type: "resource", resourceId: "mana", operation: "add", value: "1" }
+    ])), { keys: [] });
+    const { combat, fire } = turnOf([host]);
+    await fire("turnStart");
+    GemEventLimiter.reset();
+    await fire("turnStart");
+    combat.round += 1;
+    await fire("turnStart");
+    assert.equal(keys.length, 3);
+    assert.equal(keys[0], keys[1]);
+    assert.notEqual(keys[1], keys[2]);
+  });
+
+  test("turns: an end-of-turn grant counts from the round the combat is in, also for the last combatant", async () => {
+    const host = actorHost({ equipped: false });
+    await insert(host, gemConfig(auto("s", "turnEnd", [
+      { id: "t", type: "tempGrant", options: [option("b", "effect", "frost")], count: 1, duration: { type: "rounds", rounds: 1 } },
+      say("a", "{granted} for {duration}")
+    ], { condition: { type: "hostEquipped" } })), { keys: [] });
+    chat.length = 0;
+    const { combat, fire } = turnOf([host], { round: 3 });
+    const expires = () => (slotOf(host.hostItem)._gemEvents.temporary ?? []).map((entry) => entry.expires);
+    await fire("turnEnd", { round: 2, turn: 3 });
+    assert.deepEqual(chat, []);
+    host.hostItem.system.equipped = true;
+    // Last in the order: the round changed as its turn ended.
+    combat.round = 4;
+    await fire("turnEnd", { round: 3, turn: 3 });
+    assert.deepEqual(expires(), [{ type: "rounds", combatId: "c1", round: 5 }]);
+    assert.equal(chat.length, 1);
+    assert.match(chat[0].content, /^Ward of Frost for /);
+  });
+
+  test("turns: a one-round grant is renewed when the next round begins before the earlier one is written", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(auto("s", "turnEnd", [
+      { id: "t", type: "tempGrant", options: [option("b", "effect", "frost")], count: 1, duration: { type: "rounds", rounds: 1 } },
+      say("a", "{granted}")
+    ])), { keys: [] });
+    chat.length = 0;
+    const { combat, fire } = turnOf([host], { round: 2 });
+    const commit = SocketService.commitGemGrants;
+    let nextRound = null;
+    SocketService.commitGemGrants = async (...args) => {
+      const result = await commit.apply(SocketService, args);
+      if (nextRound) return result;
+      // The write was on its way as the round changed: its end was not known yet.
+      combat.round = 3;
+      nextRound = fire("turnEnd", { round: 2, turn: 0 });
+      return result;
+    };
+    try {
+      await fire("turnEnd", { round: 1, turn: 0 });
+      await nextRound;
+    } finally {
+      SocketService.commitGemGrants = commit;
+    }
+    assert.deepEqual(slotOf(host.hostItem)._gemEvents.temporary.map((entry) => entry.expires), [{ type: "rounds", combatId: "c1", round: 4 }]);
+    assert.deepEqual(chat.map((message) => message.content), ["Ward of Frost", "Ward of Frost"]);
+  });
+
+  test("turns: an end-of-turn grant in the middle of a round ends with that round", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(auto("s", "turnEnd", [
+      { id: "t", type: "tempGrant", options: [option("b", "effect", "frost")], count: 1, duration: { type: "rounds", rounds: 1 } }
+    ])), { keys: [] });
+    const { fire } = turnOf([host], { round: 3 });
+    await fire("turnEnd", { round: 3, turn: 0 });
+    assert.deepEqual(slotOf(host.hostItem)._gemEvents.temporary.map((entry) => entry.expires), [{ type: "rounds", combatId: "c1", round: 4 }]);
+  });
+
+  test("turns: end-of-turn deduplication uses the ending round when combat already advanced", async () => {
+    const host = actorHost();
+    await insert(host, gemConfig(auto("s", "turnEnd", [say("a", "ends")])), { keys: [] });
+    chat.length = 0;
+    const { fire } = turnOf([host], { round: 2 });
+    await fire("turnEnd", { round: 1, turn: 0 });
+    await fire("turnEnd", { round: 1, turn: 0 });
+    await fire("turnEnd", { round: 2, turn: 0 });
+    assert.equal(chat.length, 2);
+  });
+
+  test("a resource that requires a maximum: a reserve without one, or no reserve, is left alone with no toast", async () => {
+    const reserves = { mana: { value: 1, max: 3 }, blood: { value: 1, max: null } };
+    game.modules.set("sc-resources", { active: true, api: {
+      getMax: (_actor, id) => reserves[id]?.max ?? null,
+      add: async (_actor, id, amount) => {
+        if (!reserves[id]) return { ok: false, reason: "not-found" };
+        reserves[id].value = Math.min(reserves[id].max ?? Infinity, reserves[id].value + amount);
+        return { ok: true };
+      }
+    } });
+    const host = actorHost();
+    const restore = (id, resourceId, extra = {}) => ({ id, type: "resource", resourceId, operation: "add", value: "1", ...extra });
+    await insert(host, gemConfig(
+      auto("strict", "shortRest", [
+        restore("mana", "mana", { requireMax: true }),
+        ...["blood", "ghost"].map((id) => restore(id, id, { requireMax: true, value: "1d4" }))
+      ]),
+      auto("loose", "longRest", [restore("free", "blood")])
+    ), { keys: [] });
+    toasts.length = 0;
+    let formulasEvaluated = 0;
+    globalThis.Roll = class { async evaluate() { formulasEvaluated += 1; throw new Error("invalid formula"); } };
+    for (let rest = 0; rest < 3; rest += 1) await GemEventRestService.onRestCompleted(host.actor, {}, { type: "short" });
+    assert.deepEqual(reserves, { mana: { value: 3, max: 3 }, blood: { value: 1, max: null } });
+    assert.deepEqual(toasts, []);
+    assert.equal(formulasEvaluated, 0);
+    // Without the requirement an unbounded reserve still changes.
+    await GemEventRestService.onRestCompleted(host.actor, {}, { type: "long" });
+    assert.equal(reserves.blood.value, 2);
   });
 
   test("two hit point automations of one socket run in list order, each with its own limit", async () => {

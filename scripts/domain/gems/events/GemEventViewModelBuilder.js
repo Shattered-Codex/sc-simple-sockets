@@ -244,7 +244,8 @@ export class GemEventViewModelBuilder {
       case GemConsequenceModel.RESOURCE: {
         const resource = view.lists.scResources.find((entry) => entry.id === consequence.resourceId)?.label ?? consequence.resourceId;
         const key = { add: "ResourceAdd", subtract: "ResourceSubtract", set: "ResourceSet" }[consequence.operation] ?? "ResourceAdd";
-        return runtimeLabel(`Sentence.${key}`, { formula: consequence.value, resource });
+        const sentence = runtimeLabel(`Sentence.${key}`, { formula: consequence.value, resource });
+        return consequence.requireMax ? runtimeLabel("Sentence.ResourceRequireMax", { sentence }) : sentence;
       }
       default:
         return runtimeLabel("Sentence.UnknownConsequence");

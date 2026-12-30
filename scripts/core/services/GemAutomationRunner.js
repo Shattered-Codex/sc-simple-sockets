@@ -9,11 +9,13 @@ import { drawKeys, eligibility, selectionStep, UNAVAILABLE_TEMPORARY } from "../
 import { extractionOccurrence, insertionOccurrence } from "../../domain/gems/events/gemEventKeys.js";
 import { isInstanceHiddenFor } from "../../domain/gems/events/gemEventText.js";
 import { restCounts, restGeneration } from "../../domain/gems/events/gemEventRests.js";
+import { ItemSheetSync } from "../support/ItemSheetSync.js";
 import { GemConsequenceRunner } from "./GemConsequenceRunner.js";
 import { GemEventIndex } from "./GemEventIndex.js";
 import { GemEventInstanceService } from "./GemEventInstanceService.js";
 import { GemEventPlanner } from "./GemEventPlanner.js";
 import { GemEventPromptService } from "./GemEventPromptService.js";
+import { GemEventTemporaryService } from "./GemEventTemporaryService.js";
 import { SocketService } from "./SocketService.js";
 import { durationText, runtimeLabel } from "./gemEventRuntimeText.js";
 
@@ -26,7 +28,7 @@ import { durationText, runtimeLabel } from "./gemEventRuntimeText.js";
  *   plan fired; the grant came in with the insertion and counts as done.
  * - Extracted: after the removal is committed, from the plan's snapshot; the
  *   instance's "until extracted" effects leave first.
- * - While socketed (rests, hit points): on the actor's sequencer, read from
+ * - While socketed (rests, hit points, turns): on the actor's sequencer, read from
  *   the slot as it is, with the automation's own checks.
  *
  * Grants (`regrant`, `tempGrant`) are each one verified commit of the host,
@@ -66,7 +68,7 @@ export class GemAutomationRunner {
   }
 
   /**
-   * One occurrence of a rest or hit point event on one socket.
+   * One occurrence of a rest, hit point or turn event on one socket.
    * @param {object} occurrence
    * @param {Item} occurrence.hostItem
    * @param {number} occurrence.slotIndex
@@ -83,7 +85,9 @@ export class GemAutomationRunner {
    *   condition true, valid), before it runs: a limit is used only then.
    * @returns {Promise<boolean>} Whether it ran.
    */
-  static async run({ hostItem, slotIndex: queuedIndex, gemInstanceId, automationId, event, occurrence = null, amount = null, combat = undefined, rests = undefined, onAccepted = null }) {
+  static async run({ hostItem: queuedHost, slotIndex: queuedIndex, gemInstanceId, automationId, event, occurrence = null, amount = null, combat = undefined, rests = undefined, onAccepted = null }) {
+    const hostItem = GemAutomationRunner.#currentHost(queuedHost);
+    if (!hostItem) return false;
     const restsAtOccurrence = rests ?? restCounts(hostItem.actor);
     // The run may have waited in the actor's queue: an earlier socket removed
     // meanwhile moves the gem down. It is found by its instance, now.
@@ -320,7 +324,15 @@ export class GemAutomationRunner {
         : { ...temporary, restCount: restGeneration(run.rests ?? restCounts(hostItem.actor), temporary.expires.type) }
     };
     const result = await SocketService.commitGemGrants(hostItem, slotIndex, change);
-    return result.success ? (result.data.temporaryNames ?? []) : [];
+    if (!result.success) return [];
+    // Its last round may have passed while it was being written: that round's hook could not find it yet.
+    if (temporary.expires.type === "rounds") {
+      const combat = game.combats?.get?.(temporary.expires.combatId);
+      if (!combat || Number(combat.round) >= temporary.expires.round) {
+        await GemEventTemporaryService.expire(hostItem.actor, [{ itemId: hostItem.id, slotIndex, gemInstanceId, tempId: temporary.tempId }]);
+      }
+    }
+    return result.data.temporaryNames ?? [];
   }
 
   /**
@@ -377,7 +389,7 @@ export class GemAutomationRunner {
       automationId,
       keys,
       expires: duration.type === "rounds"
-        ? { type: "rounds", combatId: combat.combatId, round: combat.round + Number(duration.rounds) }
+        ? { type: "rounds", combatId: combat.combatId, round: (combat.currentRound ?? combat.round) + Number(duration.rounds) }
         : { type: duration.type }
     };
   }
@@ -391,7 +403,7 @@ export class GemAutomationRunner {
   }
 
   static #currentHost(hostItem) {
-    return hostItem?.actor?.items?.get?.(hostItem.id) ?? hostItem;
+    return ItemSheetSync.resolve(hostItem, { requireExistingEmbedded: true });
   }
 
   static #grantNames(slot) {

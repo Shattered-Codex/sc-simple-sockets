@@ -27,6 +27,11 @@ test("socket effect formulas activate during init, before actors apply their eff
   assert.ok(activation < setupStart, "activation must not wait until setup");
 });
 
+test("gem turn events register when the module loads, before init", () => {
+  const registration = source.indexOf("\nGemEventTurnSource.register();");
+  assert.ok(registration > 0 && registration < source.indexOf('Hooks.once("init"'));
+});
+
 test("gem damage hooks register during setup, before modules that hook damage rolls on ready", () => {
   const setupStart = source.indexOf('Hooks.once("setup"');
   const readyStart = source.indexOf('Hooks.once("ready"');

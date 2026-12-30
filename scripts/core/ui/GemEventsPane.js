@@ -42,6 +42,7 @@ export class GemEventsPane {
       return buildGemEventsPaneContext(vm, {
         isGM: Boolean(user?.isGM),
         hostName: socketSource?.hostItem?.name ?? "",
+        hintPrefix: vm.canEdit ? `sc-sockets-gem-hint-${foundry.utils.randomID()}` : "",
         open: GemEventsPaneUI.openIds(GemEventsPane.#paneKey(item))
       });
     } catch (error) {

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Added two Gem Events: **Starts its turn** and **Ends its turn**, which run a gem's automation on its bearer's turn in combat.
+- Added **Only if it has a maximum** to the **Change a resource** consequence. Enable it to skip resources that are missing or have no maximum. Existing automations keep their current behavior.
 - Added compatibility with D&D 5e (`dnd5e`) 6.0.0.
 - Added configurable resources to gems, including current and maximum charges and an option to destroy the gem when its charges reach zero.
 - Added native dnd5e consumption types for spending socketed charges or entire socketed gems from the source gem, a specific slot, a resource, a gem tag, an exact gem name, or a name pattern.
@@ -44,6 +46,8 @@
 - Formula breakdowns now derive from the same socket snapshot and extra-damage collection logic used during gem damage rolls so sheet display stays aligned with the actual socketed gem effects.
 
 ### Fixed
+- Fixed the **Effects** tab missing for players on Tidy5e item sheets.
+- Fixed unsocketed gems losing a recovered charge when combat turns advance quickly.
 - Removal checks prevent duplicate rolls on the same slot, leave gems untouched when a roll is cancelled or unavailable, and stop if the original gem is replaced while a roll is pending. Dropping another gem onto a checked socket cannot bypass the removal check.
 - Broken and intact gems, and unidentified and identified gems, stay in separate inventory stacks even when they share the same source item.
 - Gem repair serializes concurrent repairs, restores stack quantity if returning the repaired gem fails, and refuses to repair a gem removed from the inventory while its check was pending.

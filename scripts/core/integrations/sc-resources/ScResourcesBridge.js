@@ -17,6 +17,7 @@ export class ScResourcesBridge {
 
   static SKIP_INACTIVE = "needs-sc-resources";
   static SKIP_API_MISSING = "sc-resources-api-missing";
+  static SKIP_NO_MAX = "resource-no-max";
 
   /** The public API while the module is active, or null. */
   static api() {
@@ -53,6 +54,13 @@ export class ScResourcesBridge {
     return ScResourcesBridge.#entries(() => api.bases.list());
   }
 
+  /** A reason to skip a consequence that requires a bounded resource. */
+  static maximumSkipReason(actor, resourceId, api = ScResourcesBridge.api()) {
+    if (!api) return ScResourcesBridge.SKIP_INACTIVE;
+    if (typeof api.getMax !== "function") return ScResourcesBridge.SKIP_API_MISSING;
+    return Number.isFinite(api.getMax(actor, resourceId)) ? null : ScResourcesBridge.SKIP_NO_MAX;
+  }
+
   /**
    * Fires an SC Resources event on `actor` at `depth`, with a key unique to
    * this occurrence, so a delivery of the same occurrence is replayed, not
@@ -71,11 +79,15 @@ export class ScResourcesBridge {
    * The change carries its cause depth, so SC Resources' own automations
    * treat it as a consequence, and an operation id unique to this
    * occurrence, so a delivery of the same occurrence changes nothing twice.
+   * With `requireMax`, a resource without a maximum, or one the actor does
+   * not have, is left alone.
    */
-  static async changeResource(actor, { resourceId, operation, amount, operationId, depth }) {
+  static async changeResource(actor, { resourceId, operation, amount, operationId, depth, requireMax = false }) {
     const api = ScResourcesBridge.api();
     if (!api) return { ok: false, skipped: ScResourcesBridge.SKIP_INACTIVE };
     if (typeof api[operation] !== "function") return { ok: false, skipped: ScResourcesBridge.SKIP_API_MISSING };
+    const skipped = requireMax ? ScResourcesBridge.maximumSkipReason(actor, resourceId, api) : null;
+    if (skipped) return { ok: false, skipped };
     const result = await api[operation](actor, resourceId, amount, {
       cause: { depth },
       reason: ScResourcesBridge.REASON,

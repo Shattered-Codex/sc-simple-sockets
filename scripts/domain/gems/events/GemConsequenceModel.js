@@ -150,7 +150,9 @@ export class GemConsequenceModel {
           type,
           resourceId: text(data.resourceId, 64),
           operation: pick(data.operation, GemConsequenceModel.RESOURCE_OPERATIONS),
-          value: text(data.value, 256)
+          value: text(data.value, 256),
+          // Stored only when on: a consequence saved before it existed stays the same.
+          ...(data.requireMax === true ? { requireMax: true } : {})
         };
       default:
         return { id, type };
