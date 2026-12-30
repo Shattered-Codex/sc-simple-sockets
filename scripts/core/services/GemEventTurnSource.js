@@ -26,7 +26,7 @@ export class GemEventTurnSource {
    * Capture the targets and turn position before waiting for any recovery.
    * @returns {{ordered: Set<string>, run: Function}} The combatants whose recovery `run` takes over, and the work.
    */
-  static preparePhase(combat, phase, combatant, state, ready) {
+  static preparePhase(combat, phase, combatant, state, recoveryFor) {
     const byActor = new Map();
     const ordered = new Set();
     const participants = phase === "turnEnd" ? [combatant] : combat.combatants;
@@ -47,17 +47,16 @@ export class GemEventTurnSource {
     const moment = phase === "turnEnd" ? { ...position, currentRound: combat.round } : position;
     const context = work.length ? { event: phase, occurrence, combat: moment, rests: restCounts(bearer) } : null;
 
-    return { ordered, run: () => GemEventTurnSource.#queuePhase(byActor, bearer?.uuid, work, context, ready) };
+    return { ordered, run: () => GemEventTurnSource.#queuePhase(byActor, bearer?.uuid, work, context, recoveryFor) };
   }
 
-  static #queuePhase(byActor, bearerUuid, work, context, ready) {
+  static #queuePhase(byActor, bearerUuid, work, context, recoveryFor) {
     const runs = [];
     for (const { actor, combatantIds } of byActor.values()) {
       const targets = actor.uuid === bearerUuid ? work : [];
       runs.push(GemEventSequencer.run(`gem-events:${actor.uuid}`, async () => {
-        const completed = await ready;
         for (const id of combatantIds) {
-          const periods = completed.get(id);
+          const periods = await recoveryFor(id);
           if (!periods) continue;
           try {
             await GemRecoveryService.recoverCombatCharges(actor, periods);

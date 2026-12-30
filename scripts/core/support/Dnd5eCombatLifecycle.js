@@ -1,5 +1,4 @@
 import { Constants } from "../Constants.js";
-import { GemEventSequencer } from "./GemEventSequencer.js";
 
 /**
  * Foundry supplies the original turn context to its combat lifecycle methods.
@@ -8,9 +7,10 @@ import { GemEventSequencer } from "./GemEventSequencer.js";
  */
 export class Dnd5eCombatLifecycle {
   static #installed = new WeakSet();
-  /** Combat → phases whose Foundry callback is still running. */
-  static #openPhases = new WeakMap();
-  static #recovering = new WeakMap();
+  /** Combat → phases whose callback or native recovery is still running. */
+  static #phases = new WeakMap();
+  /** Combat → settles once every phase recovery started so far has ended. */
+  static #recoveries = new WeakMap();
   static #transitions = new WeakMap();
 
   static install(CombatClass, preparePhase) {
@@ -39,14 +39,27 @@ export class Dnd5eCombatLifecycle {
   /**
    * Take successful native recovery notifications of the combatants a tracked
    * phase orders. Every other recovery stays with the caller.
+   *
+   * dnd5e's hook does not say which phase it belongs to: `#recoverUses` lets
+   * only one phase with ordered combatants recover at a time. A phase takes
+   * each combatant's recovery once; another one like it stays with the caller.
    */
   static collectRecovery(combatant, periods) {
-    const phase = this.#recovering.get(combatant?.combat ?? combatant?.parent);
-    if (!phase?.ordered.has(combatant?.id)) return false;
+    const phases = Array.from(this.#phases.get(combatant?.combat ?? combatant?.parent) ?? []);
+    const phase = phases.find(({ recovering, recoveries }) => recovering && recoveries.has(combatant.id));
+    const recovery = phase?.recoveries.get(combatant.id);
+    if (!recovery || recovery.taken) return false;
     const expected = phase.kind === "turnStart" && phase.combatant !== combatant ? "turn" : phase.kind;
-    if (!periods?.includes?.(expected) || (periods.includes("turnStart") && periods.includes("turnEnd"))) return false;
-    phase.completed.set(combatant.id, periods);
+    if (this.#recoveryKind(periods) !== expected) return false;
+    recovery.taken = true;
+    recovery.resolve(periods);
     return true;
+  }
+
+  /** What a recovery is for, or null when no single phase gives these periods (the end of a combat). */
+  static #recoveryKind(periods) {
+    if (!periods?.includes || (periods.includes("turnStart") && periods.includes("turnEnd"))) return null;
+    return ["turnStart", "turnEnd", "round", "turn"].find((kind) => periods.includes(kind)) ?? null;
   }
 
   static async #manageTransitions(combat, wrapped, args) {
@@ -85,22 +98,21 @@ export class Dnd5eCombatLifecycle {
   static #onPhase(combat, kind, wrapped, args, preparePhase) {
     const combatant = kind === "round" ? null : args[0];
     const state = kind === "round" ? args[0] : args[1];
-    const phase = { kind, combatant, ordered: new Set(), completed: new Map(), native: null };
+    const phase = { kind, combatant, recoveries: new Map(), native: null, recovering: false };
+    const phases = this.#phases.get(combat) ?? new Set();
+    this.#phases.set(combat, phases.add(phase));
     // Never queue these calls: another module may await a companion's turn from
     // inside this one, and would wait for itself.
-    const open = this.#openPhases.get(combat) ?? new Set();
-    this.#openPhases.set(combat, open.add(phase));
-    const calling = (async () => {
-      try {
-        return await wrapped.apply(combat, args);
-      } finally {
-        open.delete(phase);
-      }
-    })();
-    const ready = calling.then(() => phase.native, () => phase.native).then(() => phase.completed);
+    const calling = (async () => wrapped.apply(combat, args))();
+    // Defeated combatants and cancelled recoveries do not emit a hook.
+    void calling.then(() => phase.native, () => phase.native).then(() => {
+      phases.delete(phase);
+      for (const recovery of phase.recoveries.values()) recovery.resolve(null);
+    });
     try {
-      const { ordered, run } = preparePhase(combat, kind, combatant, state, ready);
-      phase.ordered = ordered;
+      const recoveryFor = (id) => phase.recoveries.get(id)?.promise;
+      const { ordered, run } = preparePhase(combat, kind, combatant, state, recoveryFor);
+      for (const id of ordered) phase.recoveries.set(id, Promise.withResolvers());
       const batch = this.#transitions.get(combat);
       if (batch) {
         batch.phases.push({
@@ -123,26 +135,30 @@ export class Dnd5eCombatLifecycle {
     });
   }
 
+  /**
+   * dnd5e's recoveries run as it starts them. Only a phase that orders gem work
+   * waits for the phase recoveries before it, so each notice is its own.
+   */
   static #recoverUses(combat, wrapped, args) {
     const [types] = args;
-    const tracked = Array.from(this.#openPhases.get(combat) ?? []).find((phase) => (
-      !phase.native && types?.[phase.kind] === (phase.kind === "round" ? true : phase.combatant)
+    const phase = Array.from(this.#phases.get(combat) ?? []).find((candidate) => (
+      !candidate.native && types?.[candidate.kind] === (candidate.kind === "round" ? true : candidate.combatant)
     ));
-    // The post-recovery hook does not identify its invocation. There can be
-    // only one native recovery in flight per combat while we collect results.
-    const native = GemEventSequencer.run(`sc-sockets-combat-recovery:${combat.id}`, async () => {
-      if (tracked) this.#recovering.set(combat, tracked);
-      try {
-        return await wrapped.apply(combat, args);
-      } finally {
-        if (tracked) this.#recovering.delete(combat);
-      }
+    if (!phase) return wrapped.apply(combat, args);
+
+    const recover = () => {
+      phase.recovering = true;
+      return wrapped.apply(combat, args);
+    };
+    const earlier = this.#recoveries.get(combat);
+    const native = earlier && phase.recoveries.size ? earlier.then(recover) : recover();
+    phase.native = Promise.resolve(native).catch((error) => {
+      console.error(`[${Constants.MODULE_ID}] dnd5e combat recovery failed:`, error);
+    }).then(() => { phase.recovering = false; });
+    const all = Promise.all([earlier, phase.native]).then(() => {
+      if (this.#recoveries.get(combat) === all) this.#recoveries.delete(combat);
     });
-    if (tracked) {
-      tracked.native = native.catch((error) => {
-        console.error(`[${Constants.MODULE_ID}] dnd5e combat recovery failed:`, error);
-      });
-    }
+    this.#recoveries.set(combat, all);
     return native;
   }
 
